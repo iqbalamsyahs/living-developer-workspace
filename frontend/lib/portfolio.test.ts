@@ -52,3 +52,16 @@ test("hero tagline: siteConfig override beats the profile field, which beats the
   );
   assert.equal(buildPortfolio({}).siteConfig.heroTagline, defaultSiteConfig.heroTagline);
 });
+
+test("project category and context pass through when valid", () => {
+  const p = buildPortfolio({ projects: [{ _id: "p1", category: "web-apps", context: "personal" }] });
+  assert.equal(p.projects[0].category, "web-apps");
+  assert.equal(p.projects[0].context, "personal");
+});
+
+test("unknown or missing category/context become undefined", () => {
+  const p = buildPortfolio({ projects: [{ _id: "p1", category: "games", context: "" }, { _id: "p2" }] });
+  assert.equal(p.projects[0].category, undefined);
+  assert.equal(p.projects[0].context, undefined);
+  assert.equal(p.projects[1].category, undefined);
+});

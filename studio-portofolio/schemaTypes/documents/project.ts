@@ -68,6 +68,35 @@ export const project = defineType({
       type: 'string',
     }),
     defineField({
+      name: 'category',
+      title: 'Category',
+      description: 'Sidebar group in the monitor desktop. Empty: shown under "Semua" only.',
+      type: 'string',
+      options: {
+        list: [
+          {title: 'Dashboards', value: 'dashboards'},
+          {title: 'Web Apps', value: 'web-apps'},
+          {title: 'E-Learning', value: 'e-learning'},
+          {title: 'Websites', value: 'websites'},
+        ],
+        layout: 'radio',
+      },
+    }),
+    defineField({
+      name: 'context',
+      title: 'Work context',
+      description: 'Label on the project thumbnail. Empty: no label.',
+      type: 'string',
+      options: {
+        list: [
+          {title: 'Kantor', value: 'office'},
+          {title: 'Freelance', value: 'freelance'},
+          {title: 'Personal', value: 'personal'},
+        ],
+        layout: 'radio',
+      },
+    }),
+    defineField({
       name: 'summary',
       title: 'Summary',
       description: 'One-to-two-line teaser shown on cards.',

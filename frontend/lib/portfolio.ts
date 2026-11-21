@@ -68,6 +68,14 @@ export interface Availability {
   timezone?: string;
 }
 
+export type ProjectCategory = "dashboards" | "web-apps" | "e-learning" | "websites";
+export type ProjectContext = "office" | "freelance" | "personal";
+export const PROJECT_CATEGORIES: readonly ProjectCategory[] = ["dashboards", "web-apps", "e-learning", "websites"];
+export const PROJECT_CONTEXTS: readonly ProjectContext[] = ["office", "freelance", "personal"];
+
+const oneOf = <T extends string>(list: readonly T[], v?: string): T | undefined =>
+  list.includes(v as T) ? (v as T) : undefined;
+
 export interface ContentItem {
   id: string;
   kind: ContentKind;
@@ -85,6 +93,10 @@ export interface ContentItem {
   highlights?: string[];
   /** project only: results / impact. */
   outcomes?: string[];
+  /** project only: desktop app sidebar group. */
+  category?: ProjectCategory;
+  /** project only: where the work was done (Kantor / Freelance / Personal label). */
+  context?: ProjectContext;
   /** Teaser shown on cards; falls back to a slice of the body. */
   summary?: string;
   body: PortableTextBlock[];
@@ -171,6 +183,8 @@ interface RawProject {
   links?: { label: string; href: string }[];
   body?: PortableTextBlock[];
   slug?: string;
+  category?: string;
+  context?: string;
 }
 
 interface RawJournalEntry {
@@ -282,6 +296,8 @@ export function buildPortfolio(payload: PortfolioPayload): PortfolioData {
     summary: cs.summary,
     body: cs.body ?? [],
     links: cs.links,
+    category: oneOf(PROJECT_CATEGORIES, cs.category),
+    context: oneOf(PROJECT_CONTEXTS, cs.context),
   }));
 
   const journalEntries: ContentItem[] = (payload.journalEntries ?? []).map((je) => ({

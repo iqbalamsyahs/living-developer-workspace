@@ -15,7 +15,7 @@ export const PORTFOLIO_QUERY = `{
   },
   "projects": *[_type == "project"]|order(date desc){
     _id, title, date, summary, techStack, coverImage, gallery, role, highlights,
-    outcomes, links, body, "slug": slug.current
+    outcomes, links, body, category, context, "slug": slug.current
   },
   "journalEntries": *[_type == "journalEntry"]|order(date desc){
     _id, title, date, summary, body, "slug": slug.current
