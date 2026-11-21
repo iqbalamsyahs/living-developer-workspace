@@ -1,10 +1,14 @@
 // Usage: node content/build-import.mjs  ->  content/content.ndjson
 import { writeFileSync } from "node:fs";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { bio, email, experiences, faq, philosophy, photo, projects, services, socials, stack } from "./data.mjs";
 
 const keyed = (prefix, items) => items.map((item, i) => ({ _key: `${prefix}${i}`, ...item }));
 // `_sanityAsset` sits on the image object itself; the importer uploads the URL and writes `asset._ref`.
 const image = (url, alt) => ({ _type: "image", _sanityAsset: `image@${url}`, alt });
+// Local screenshots: absolute file URL resolved from this script, so the importer finds them on the owner's machine.
+const localUrl = (file) => pathToFileURL(fileURLToPath(new URL(`./images/${file}`, import.meta.url))).href;
+const opt = (key, value) => (value?.length ? { [key]: value } : {});
 const block = (text, i = 0) => ({
   _type: "block",
   _key: `b${i}`,
@@ -30,8 +34,20 @@ const docs = [
     title: p.title,
     slug: { _type: "slug", current: p.slug },
     summary: p.summary,
-    coverImage: image(p.coverUrl, p.title),
-    ...(p.href ? { links: [{ _type: "link", _key: "l0", label: "Visit site", href: p.href }] } : {}),
+    category: p.category,
+    context: p.context,
+    ...opt("date", p.date),
+    ...opt("role", p.role),
+    ...opt("techStack", p.techStack),
+    ...opt("highlights", p.highlights),
+    ...opt("body", p.body?.map(block)),
+    coverImage: p.coverFile ? image(localUrl(p.coverFile), p.title) : image(p.coverUrl, p.title),
+    ...opt("gallery", p.galleryFiles?.map((f, i) => ({ _key: `g${i}`, ...image(localUrl(f), p.title) }))),
+    ...opt(
+      "links",
+      p.links?.map((l, i) => ({ _type: "link", _key: `l${i}`, ...l })) ??
+        (p.href ? [{ _type: "link", _key: "l0", label: "Visit site", href: p.href }] : undefined),
+    ),
   })),
   {
     _id: "profile",

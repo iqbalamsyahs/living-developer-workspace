@@ -71,10 +71,103 @@ export const experiences = [
 ];
 
 export const projects = [
-  { slug: "cmms", title: "CMMS", summary: "Asset management system for PLN to track and optimize infrastructure.", cover: "khDIuRGz8gSYGcXkUA2bq0S0E.png" },
-  { slug: "new-virtual-cubicle", title: "New Virtual Cubicle", summary: "Project management system for PLN to track and optimize corporate operations.", cover: "qQe5OfCN6BkIgNs976uijl7PzSI.png" },
-  { slug: "vyneapple-landing", title: "Landing Page Vyneapple", summary: "A promotional website Vyneapple’s features, benefits, and e-learning solutions.", cover: "trl2CxvubG85BKjT1uQol5KwvQ.png", href: "https://vyneapple.com/" },
-  { slug: "vyneapple-app", title: "Web Apps Vyneapple", summary: "E-learning platform for elementary schools in Indonesia with interactive features.", cover: "GYaIHoLpq6UGiIRbGXoYLPawS0.png", href: "https://apps.vyneapple.com/" },
-  { slug: "vyneapple-cms", title: "CMS Vyneapple", summary: "A content management system for managing e-learning materials and user data.", cover: "w5aSxhiWw5cyKr2goYWS6Jn6pKQ.png" },
-  { slug: "mindtrex-academy", title: "Mindtrex Academy", summary: "A promotional website Mindtrex's features, benefits, and e-learning solutions.", cover: "LeM36v9YA03EiRKlnS9G9ZiJM.png", href: "https://mindtrexacademy.com/" },
-].map((p) => ({ ...p, coverUrl: IMG(p.cover) }));
+  { slug: "cmms", category: "dashboards", context: "office", title: "CMMS", summary: "Asset management system for PLN to track and optimize infrastructure.", cover: "khDIuRGz8gSYGcXkUA2bq0S0E.png" },
+  { slug: "new-virtual-cubicle", category: "dashboards", context: "office", title: "New Virtual Cubicle", summary: "Project management system for PLN to track and optimize corporate operations.", cover: "qQe5OfCN6BkIgNs976uijl7PzSI.png" },
+  { slug: "vyneapple-landing", category: "e-learning", context: "office", title: "Landing Page Vyneapple", summary: "A promotional website Vyneapple’s features, benefits, and e-learning solutions.", cover: "trl2CxvubG85BKjT1uQol5KwvQ.png", href: "https://vyneapple.com/" },
+  { slug: "vyneapple-app", category: "e-learning", context: "office", title: "Web Apps Vyneapple", summary: "E-learning platform for elementary schools in Indonesia with interactive features.", cover: "GYaIHoLpq6UGiIRbGXoYLPawS0.png", href: "https://apps.vyneapple.com/" },
+  { slug: "vyneapple-cms", category: "e-learning", context: "office", title: "CMS Vyneapple", summary: "A content management system for managing e-learning materials and user data.", cover: "w5aSxhiWw5cyKr2goYWS6Jn6pKQ.png" },
+  { slug: "mindtrex-academy", category: "e-learning", context: "office", title: "Mindtrex Academy", summary: "A promotional website Mindtrex's features, benefits, and e-learning solutions.", cover: "LeM36v9YA03EiRKlnS9G9ZiJM.png", href: "https://mindtrexacademy.com/" },
+]
+  .map((p) => ({ ...p, coverUrl: IMG(p.cover) }))
+  // Drafted in docs/projects/; screenshots live in content/images/.
+  .concat([
+    {
+      "slug": "cengli",
+      "category": "web-apps",
+      "context": "personal",
+      "title": "Cengli — Group Expense Splitting App",
+      "date": "2026-02",
+      "role": "Full-stack Developer",
+      "summary": "A mobile-first web app for splitting group expenses. Friends log who paid, split a bill evenly or item by item with tax and discount shared proportionally, and get a short list of transfers that settles everyone up.",
+      "techStack": [
+        "Next.js 16 (App Router, Server Actions)",
+        "React 19",
+        "TypeScript",
+        "Tailwind CSS 4, shadcn/ui (Radix)",
+        "Drizzle ORM, Neon Postgres",
+        "Clerk (auth)"
+      ],
+      "highlights": [
+        "Designed the Postgres schema in Drizzle: groups, members, expenses, receipt line items, cached per-member splits, contacts, and one-time invitation tokens",
+        "Built itemized receipt splitting: each line item is assigned to a member, and tax and discount are spread across items in proportion to their price, then rounded per member",
+        "Wrote a greedy settlement planner that matches the largest debtors with the largest creditors to suggest a short list of transfers",
+        "Supported \"ghost\" members (people without an account) so a group can be tracked before everyone signs up; a single-use invite link later binds the ghost member to the real Clerk user, keeping their history",
+        "Recorded payments as settlement entries in the same ledger, so balances update without a separate payments table",
+        "Added a reusable contact list, group settings (rename, delete, manage members), a profile page, dark mode, and toast feedback",
+        "Mobile-first layout with a bottom navigation bar; amounts formatted in Rupiah with `Intl.NumberFormat`"
+      ],
+      "links": [
+        {
+          "label": "GitHub",
+          "href": "https://github.com/iqbalamsyahs/cengli"
+        }
+      ],
+      "body": [
+        "Splitting a dinner bill gets messy when everyone ordered something different and the receipt has tax, service, and a discount. Cengli lets one person log the receipt line by line, assign each item to whoever ate it, and spreads the extra charges fairly across everyone.",
+        "Each group keeps a running balance per member. From those balances the app suggests the fewest practical transfers to settle up, and a payment is logged as a settlement entry in the same history. Friends who have not signed up yet can be added by name and later claim their spot through a one-time invite link.",
+        "I built it alone in a few days with Next.js Server Actions, Drizzle on Neon Postgres, and Clerk for sign-in.",
+        "Screenshots use sanitized data."
+      ],
+      "coverFile": "cengli/cover.png",
+      "galleryFiles": [
+        "cengli/07b-itemized-receipt-full.png",
+        "cengli/04-settle-up.png",
+        "cengli/02-group-detail.png",
+        "cengli/01-groups.png",
+        "cengli/08-balances-dark.png"
+      ]
+    },
+    {
+      "slug": "acfc-corporate-group-website",
+      "category": "websites",
+      "context": "freelance",
+      "title": "ACFC Corporate Group Website",
+      "date": "2025-05 – 2025-08",
+      "role": "Frontend Developer",
+      "summary": "Company profile website for ACFC (Australian Capital Finance Corporation), an investment and development group: a single-page site covering services, projects, sub-companies, and leadership, with themed detail pages per sub-company, built as a fully static Next.js export.",
+      "techStack": [
+        "Next.js 15 (App Router, static export)",
+        "React 19",
+        "TypeScript",
+        "Tailwind CSS 4",
+        "Swiper",
+        "react-scroll",
+        "GitHub Actions (FTP deploy)"
+      ],
+      "highlights": [
+        "Built the one-page layout: hero, about, services, projects, sub-companies, organization, contact, and contact form sections, with scroll-linked navbar navigation",
+        "Built per-sub-company detail pages and per-person organization pages from typed data, pre-rendered with `generateStaticParams` and falling back to `notFound()`",
+        "Added per-sub-company theming (colors, borders, decorative patterns) that drives both the page and the navbar",
+        "Built Swiper sliders for services and projects, and a project card showing structured project specs (area, units, phase, status, budget)",
+        "Made the full site responsive across mobile, tablet, and desktop",
+        "Set up static export (`output: 'export'`, unoptimized images) and a GitHub Actions workflow that builds and deploys to shared hosting over FTP",
+        "Before that, built the first version as a static HTML/CSS/Bootstrap 5 landing page"
+      ],
+      "links": [
+        {
+          "label": "Visit site",
+          "href": "https://acfcapitals.com/"
+        }
+      ],
+      "body": [
+        "This project is the company profile website for ACFC (Australian Capital Finance Corporation), an investment and development group with several sub-companies. Visitors scroll through one page covering the group's services, flagship projects, sub-companies, and leadership, then reach out through a contact form.",
+        "I built it as part of the Zynera team. It started as a static HTML and Bootstrap landing page, which I later rebuilt in Next.js and TypeScript. Content lives in typed data files, so each sub-company and each leader gets a pre-rendered detail page, and each sub-company page carries its own color theme and patterns. The site exports to plain static files, and a GitHub Actions workflow deploys it to shared hosting over FTP."
+      ],
+      "coverFile": "acfc/01-home-hero.png",
+      "galleryFiles": [
+        "acfc/02-services.png",
+        "acfc/03-sub-company.png",
+        "acfc/04-mobile.png"
+      ]
+    }
+  ]);
