@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type ElementRef } from "react";
-import { Canvas, useFrame, type ThreeEvent } from "@react-three/fiber";
+import { Canvas, useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import { ContactShadows, Environment, Html, Lightformer, OrbitControls } from "@react-three/drei";
 import {
   BoxGeometry,
@@ -13,7 +13,8 @@ import {
   SRGBColorSpace,
   Vector3,
 } from "three";
-import { clampTarget, DECOR, OBJECTS, ORBIT_LIMITS, OVERVIEW, type Box, type Material, type RoomId, type Shape, type Vec3 } from "@/lib/room";
+import { MONITOR_FILL } from "@/lib/desktop";
+import { CAMERA_FOV, clampTarget, DECOR, MONITOR_SCREEN, OBJECTS, ORBIT_LIMITS, OVERVIEW, screenFacingPose, type Box, type Material, type RoomId, type Shape, type Vec3 } from "@/lib/room";
 
 const DAMP_LAMBDA = 6;
 const ARRIVE_EPS = 0.005;
@@ -28,6 +29,8 @@ interface DesktopSceneProps {
   onContextLost?: () => void;
   /** Jump to each pose instead of flying (prefers-reduced-motion). */
   reducedMotion?: boolean;
+  /** Called when a camera flight ends, with the focus it arrived at. */
+  onArrive?: (focus: RoomId | null) => void;
 }
 
 type ControlsImpl = ElementRef<typeof OrbitControls>;
@@ -209,8 +212,30 @@ function RoomObject({
  * disabled on the same frame the flight starts (no fight with update()).
  * Controls come back only once the camera has arrived at the overview.
  */
-function CameraRig({ focus, reducedMotion }: { focus: RoomId | null; reducedMotion: boolean }) {
-  const pose = focus ? OBJECTS[focus].camera : OVERVIEW;
+function CameraRig({
+  focus,
+  reducedMotion,
+  onArrive,
+}: {
+  focus: RoomId | null;
+  reducedMotion: boolean;
+  onArrive?: (focus: RoomId | null) => void;
+}) {
+  const aspect = useThree((s) => s.size.width / s.size.height);
+  // The monitor is framed head-on for the desktop overlay, so its pose follows the viewport aspect.
+  const pose = useMemo(
+    () =>
+      focus === "showcase"
+        ? screenFacingPose(MONITOR_SCREEN, CAMERA_FOV, aspect, MONITOR_FILL)
+        : focus
+          ? OBJECTS[focus].camera
+          : OVERVIEW,
+    [focus, aspect],
+  );
+  const onArriveRef = useRef(onArrive);
+  useEffect(() => {
+    onArriveRef.current = onArrive;
+  }, [onArrive]);
 
   const prevPose = useRef(OVERVIEW);
   const anim = useRef<{ to: Vector3; toTarget: Vector3 } | null>(null);
@@ -254,6 +279,7 @@ function CameraRig({ focus, reducedMotion }: { focus: RoomId | null; reducedMoti
       target.copy(a.toTarget);
       anim.current = null;
       controls.enabled = focus === null;
+      onArriveRef.current?.(focus);
     }
   });
 
@@ -283,6 +309,7 @@ export function DesktopScene({
   onBackgroundClick,
   onContextLost,
   reducedMotion = false,
+  onArrive,
 }: DesktopSceneProps) {
   // R3F force-loses the context ~500ms after unmount; that is not a failure.
   const mountedRef = useRef(true);
@@ -309,7 +336,7 @@ export function DesktopScene({
       <Canvas
         dpr={[1, 2]}
         shadows="percentage"
-        camera={{ position: OVERVIEW.position, fov: 35 }}
+        camera={{ position: OVERVIEW.position, fov: CAMERA_FOV }}
         onPointerMissed={onBackgroundClick}
         onCreated={({ gl }) => {
           // Static room: render the lamp shadow once instead of 6 cube faces every frame.
@@ -361,7 +388,7 @@ export function DesktopScene({
 
         <ContactShadows position={[3, 0.002, 3]} opacity={0.6} scale={6} blur={2.2} far={2.5} resolution={512} frames={1} color="#0f0d17" />
 
-        <CameraRig focus={focus} reducedMotion={reducedMotion} />
+        <CameraRig focus={focus} reducedMotion={reducedMotion} onArrive={onArrive} />
 
         <OrbitControls
           makeDefault

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { buildPortfolio } from "./portfolio.ts";
-import { activeRoomIds, clampTarget, fromSketch, OBJECTS, ORBIT_LIMITS, OVERVIEW, ROOM_ORDER } from "./room.ts";
+import { activeRoomIds, clampTarget, fromSketch, MONITOR_SCREEN, OBJECTS, ORBIT_LIMITS, OVERVIEW, ROOM_ORDER, screenFacingPose } from "./room.ts";
 
 test("fromSketch maps sketch (x,y floor; z up) to a centered three.js box", () => {
   const b = fromSketch(0, 0, -0.2, 6, 6, 0.2, "#6b4a3a");
@@ -47,4 +47,16 @@ test("every pose looks from the open side and overview obeys the orbit limits", 
   assert.ok(dist >= ORBIT_LIMITS.minDistance && dist <= ORBIT_LIMITS.maxDistance);
   assert.ok(azimuth >= ORBIT_LIMITS.minAzimuth && azimuth <= ORBIT_LIMITS.maxAzimuth);
   assert.ok(polar >= ORBIT_LIMITS.minPolar && polar <= ORBIT_LIMITS.maxPolar);
+});
+
+test("screenFacingPose looks straight at the monitor screen, sized by the limiting axis", () => {
+  const t = Math.tan((35 * Math.PI) / 360);
+  const [w, h, depth] = MONITOR_SCREEN.size;
+  const wide = screenFacingPose(MONITOR_SCREEN, 35, 16 / 9, 0.86);
+  assert.deepEqual(wide.target, MONITOR_SCREEN.position);
+  assert.deepEqual(wide.position.slice(0, 2), MONITOR_SCREEN.position.slice(0, 2));
+  const dist = (p: typeof wide) => p.position[2] - MONITOR_SCREEN.position[2] - depth / 2;
+  assert.ok(Math.abs(dist(wide) - w / 2 / (t * (16 / 9) * 0.86)) < 1e-9);
+  const ultra = screenFacingPose(MONITOR_SCREEN, 35, 2.4, 0.86);
+  assert.ok(Math.abs(dist(ultra) - h / 2 / (t * 0.86)) < 1e-9);
 });

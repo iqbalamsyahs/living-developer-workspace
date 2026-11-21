@@ -153,7 +153,7 @@ export const DECOR: Box[] = [
   fromSketch(5.35, 5.05, 0.8, 0.4, 0.4, 0.45, "#447a50", LEAF),
 ];
 
-interface CameraPose {
+export interface CameraPose {
   position: Vec3;
   target: Vec3;
 }
@@ -162,7 +162,9 @@ function cameraFor(target: Vec3, offset: Vec3): CameraPose {
   return { position: [target[0] + offset[0], target[1] + offset[1], target[2] + offset[2]], target };
 }
 
-const monitorScreen = fromSketch(1.62, 0.44, 1.5, 1.16, 0.025, 0.62, "#16302b", GLOW);
+export const CAMERA_FOV = 35;
+
+export const MONITOR_SCREEN = fromSketch(1.62, 0.44, 1.5, 1.16, 0.025, 0.62, "#16302b", GLOW);
 // [indent, width] of each fake code line, top to bottom.
 const CODE_LINES: [number, number][] = [[0, 0.42], [0.06, 0.6], [0.12, 0.34], [0.12, 0.52], [0.06, 0.2], [0, 0.12], [0, 0.48], [0.06, 0.38]];
 const bookshelfCenter: Vec3 = [5.2, 1.3, 0.45];
@@ -192,7 +194,7 @@ export const OBJECTS: Record<RoomId, { boxes: Box[]; camera: CameraPose }> = {
       fromSketch(2.16, 0.24, 1.14, 0.08, 0.05, 0.62, "#9a9da4", METAL), // stand neck
       fromSketch(1.85, 0.29, 1.62, 0.7, 0.09, 0.42, "#1c1c22", PLASTIC), // rear housing
       fromSketch(1.58, 0.38, 1.44, 1.24, 0.065, 0.73, "#141418", PLASTIC), // bezel
-      monitorScreen,
+      MONITOR_SCREEN,
       fromSketch(1.66, 0.4651, 2.05, 0.04, 0.004, 0.03, "#ff7a6b", GLOW), // editor tab dot
       fromSketch(1.72, 0.4651, 2.05, 0.22, 0.004, 0.03, "#2f5a50", GLOW), // editor tab
       ...CODE_LINES.map(([indent, w], i) =>
@@ -201,7 +203,7 @@ export const OBJECTS: Record<RoomId, { boxes: Box[]; camera: CameraPose }> = {
       fromSketch(2.58, 0.4451, 1.462, 0.025, 0.004, 0.012, "#7cf0a8", GLOW), // power LED
     ],
     // Target shifted along screen-right so the monitor sits left of the HUD nav column and the room panel.
-    camera: cameraFor([monitorScreen.position[0] + 0.2, monitorScreen.position[1], monitorScreen.position[2] - 0.17], [2.2, 1, 2.6]),
+    camera: cameraFor([MONITOR_SCREEN.position[0] + 0.2, MONITOR_SCREEN.position[1], MONITOR_SCREEN.position[2] - 0.17], [2.2, 1, 2.6]),
   },
   stack: {
     boxes: [
@@ -249,6 +251,18 @@ export const OBJECTS: Record<RoomId, { boxes: Box[]; camera: CameraPose }> = {
     camera: cameraFor(phone.position, [2.0, 1.5, 2.5]),
   },
 };
+
+/**
+ * Camera on the screen's front normal (+z), close enough that the screen fills `fill` of the
+ * limiting viewport axis. `aspect` is viewport width / height.
+ */
+export function screenFacingPose(screen: Box, fovDeg: number, aspect: number, fill: number): CameraPose {
+  const [w, h, depth] = screen.size;
+  const t = Math.tan((fovDeg * Math.PI) / 360);
+  const d = Math.max(h / 2 / (t * fill), w / 2 / (t * aspect * fill));
+  const [x, y, z] = screen.position;
+  return { position: [x, y, z + depth / 2 + d], target: screen.position };
+}
 
 export const OVERVIEW: CameraPose = { position: [13, 9.5, 13], target: [3, 1.2, 3] };
 
