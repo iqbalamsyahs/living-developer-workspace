@@ -85,8 +85,9 @@ export function ProjectDetail({ content }: ProjectDetailProps) {
               image={activeImage}
               width={1200}
               alt={activeImage.alt ?? content.title}
-              className="block w-full"
+              className="block w-full bg-background"
               aspect="16/9"
+              fit="contain"
             />
           </div>
           {images.length > 1 && (

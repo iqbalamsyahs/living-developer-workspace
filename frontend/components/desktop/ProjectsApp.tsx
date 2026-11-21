@@ -52,6 +52,7 @@ export function ProjectsApp({ projects, onOpen }: ProjectsAppProps) {
           <li key={p.id}>
             <button
               type="button"
+              data-project={p.id}
               onClick={() => onOpen(p.id)}
               className="group flex w-full flex-col gap-2 rounded-md p-2 text-left transition-colors hover:bg-line/60"
             >

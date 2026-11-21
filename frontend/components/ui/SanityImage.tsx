@@ -11,6 +11,8 @@ interface SanityImageProps {
   className?: string;
   /** Aspect ratio for the box so layout doesn't jump on load. */
   aspect?: string;
+  /** How the image fills the aspect box: crop (default) or letterbox, e.g. for portrait phone shots. */
+  fit?: "cover" | "contain";
 }
 
 /**
@@ -18,7 +20,7 @@ interface SanityImageProps {
  * on why not next/image). Lazy-loads, fills the parent width, and reserves its
  * aspect-ratio box to avoid layout shift.
  */
-export function SanityImage({ image, width, alt, className, aspect }: SanityImageProps) {
+export function SanityImage({ image, width, alt, className, aspect, fit = "cover" }: SanityImageProps) {
   const src = imageUrl(image, width);
   const altText = alt ?? image?.alt ?? "";
   if (!src) return null;
@@ -31,7 +33,7 @@ export function SanityImage({ image, width, alt, className, aspect }: SanityImag
       width={width}
       loading="lazy"
       className={className}
-      style={aspect ? { aspectRatio: aspect, objectFit: "cover" } : undefined}
+      style={aspect ? { aspectRatio: aspect, objectFit: fit } : undefined}
     />
   );
 }

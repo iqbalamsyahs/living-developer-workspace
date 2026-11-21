@@ -75,6 +75,7 @@ export function ProjectWindow({ win, area, project, onFocus, onClose, onToggleMa
         </button>
         <button
           ref={closeRef}
+          id={`win-${project.id}-close`}
           type="button"
           onClick={onClose}
           aria-label="Tutup"

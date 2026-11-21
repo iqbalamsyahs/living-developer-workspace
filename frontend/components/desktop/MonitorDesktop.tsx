@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useReducer, useState } from "react";
+import { useEffect, useReducer, useRef, useState } from "react";
 import { ArrowLeftIcon } from "@radix-ui/react-icons";
 import type { ContentItem } from "@/lib/portfolio";
-import { initialWindows, screenRect, topWindow, windowsReducer, type Rect } from "@/lib/desktop";
+import { initialWindows, screenRect, topWindow, windowsReducer, type Rect, type WindowAction } from "@/lib/desktop";
 import { ProjectsApp } from "@/components/desktop/ProjectsApp";
 import { ProjectWindow } from "@/components/desktop/ProjectWindow";
 
@@ -36,11 +36,29 @@ export function MonitorDesktop({ projects, brand, onExit }: MonitorDesktopProps)
     return () => window.removeEventListener("resize", onResize);
   }, []);
 
+  // Closing unmounts the focused close button; hand focus to the next window, else the window's thumbnail.
+  const close = (action: Extract<WindowAction, { type: "close" | "closeTop" }>) => {
+    const closed = action.type === "close" ? action.id : topWindow(state)?.id;
+    if (!closed) return;
+    const next = topWindow(windowsReducer(state, action));
+    dispatch(action);
+    requestAnimationFrame(() => {
+      const target = next
+        ? document.getElementById(`win-${next.id}-close`)
+        : document.querySelector<HTMLElement>(`[data-project="${CSS.escape(closed)}"]`);
+      target?.focus();
+    });
+  };
+  const closeRef = useRef(close);
+  useEffect(() => {
+    closeRef.current = close;
+  });
+
   const hasWindow = state.windows.length > 0;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
-      if (hasWindow) dispatch({ type: "closeTop" });
+      if (hasWindow) closeRef.current({ type: "closeTop" });
       else onExit();
     };
     window.addEventListener("keydown", onKey);
@@ -84,7 +102,7 @@ export function MonitorDesktop({ projects, brand, onExit }: MonitorDesktopProps)
               onFocus={() => {
                 if (top?.id !== w.id) dispatch({ type: "focus", id: w.id });
               }}
-              onClose={() => dispatch({ type: "close", id: w.id })}
+              onClose={() => close({ type: "close", id: w.id })}
               onToggleMax={() => dispatch({ type: "toggleMax", id: w.id })}
               onMove={(x, y) => dispatch({ type: "move", id: w.id, x, y })}
             />
