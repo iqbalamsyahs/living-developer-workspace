@@ -11,6 +11,7 @@ import { ModalContent } from "@/components/modal/ModalContent";
 import { ProjectModalContent } from "@/components/modal/ProjectModalContent";
 import dynamic from "next/dynamic";
 import { SceneBoundary } from "@/components/scene/SceneBoundary";
+import { MonitorDesktop } from "@/components/desktop/MonitorDesktop";
 import { hireMeHref, resumeHref, type ContentItem, type PortfolioData } from "@/lib/portfolio";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { useWebGL } from "@/hooks/useWebGL";
@@ -57,6 +58,14 @@ export function HomeClient({ portfolio }: HomeClientProps) {
   const [focus, setFocus] = useState<RoomId | null>(null);
   // Leaving the HUD (resize, toggle) drops the open panel so it can't resurface later.
   if (!showHUD && focus != null) setFocus(null);
+  // Where the camera last finished flying to; the monitor desktop waits for its own arrival.
+  const [arrived, setArrived] = useState<RoomId | null>(null);
+  const [prevFocus, setPrevFocus] = useState(focus);
+  if (focus !== prevFocus) {
+    setPrevFocus(focus);
+    setArrived(null);
+  }
+  const onMonitor = focus === "showcase";
   const active = useMemo(() => activeRoomIds(portfolio), [portfolio]);
   const nav = useMemo(() => active.map((id) => ({ id, label: ROOM_LABELS[id] })), [active]);
   const reducedMotion = useReducedMotion();
@@ -83,13 +92,14 @@ export function HomeClient({ portfolio }: HomeClientProps) {
     if (focus) requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-room="${focus}"]`)?.focus());
   }, [focus]);
   useEffect(() => {
-    if (focus == null || activeModal != null) return;
+    // The monitor desktop owns Esc (top window first, then exit).
+    if (focus == null || onMonitor || activeModal != null) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") closePanel();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [focus, activeModal, closePanel]);
+  }, [focus, onMonitor, activeModal, closePanel]);
   const resume = resumeHref({ resumeFileUrl: portfolio.profile.resumeFileUrl });
 
   const activeContent = activeModal ? portfolio.items[activeModal] : undefined;
@@ -123,12 +133,13 @@ export function HomeClient({ portfolio }: HomeClientProps) {
             onBackgroundClick={closePanel}
             onContextLost={handleSceneFailure}
             reducedMotion={reducedMotion}
+            onArrive={setArrived}
           />
           </SceneBoundary>
           <HUD
             brand={portfolio.siteConfig.brand}
             nav={nav}
-            panelOpen={focus != null}
+            panelOpen={focus != null && !onMonitor}
             openId={focus}
             onToggleStandard={toggleView}
             onOpen={setFocus}
@@ -145,6 +156,10 @@ export function HomeClient({ portfolio }: HomeClientProps) {
               resumeLabel={portfolio.siteConfig.ctas.resume}
               hireMeHref={hireMeHref(portfolio.profile.contact)}
             />
+          ) : onMonitor ? (
+            arrived === "showcase" && (
+              <MonitorDesktop projects={portfolio.projects} brand={portfolio.siteConfig.brand} onExit={closePanel} />
+            )
           ) : (
             <RoomPanel id={focus} portfolio={portfolio} onClose={closePanel} onOpenItem={setActiveModal} />
           )}

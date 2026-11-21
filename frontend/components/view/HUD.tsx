@@ -108,7 +108,7 @@ export function HUD({
       </div>
 
 
-      {!panelOpen && (
+      {!panelOpen && openId == null && (
         <p className="pointer-events-none absolute inset-x-0 bottom-6 text-center font-mono text-xs text-text-secondary">
           Drag to rotate · Scroll to zoom · Click an object to open it
         </p>

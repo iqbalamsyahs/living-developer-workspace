@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, type ReactNode } from "react";
 import { AboutModalContent } from "@/components/modal/AboutModalContent";
-import { ShowcaseModalContent } from "@/components/modal/ShowcaseModalContent";
 import { StackModalContent } from "@/components/modal/StackModalContent";
 import { ContactModalContent } from "@/components/modal/ContactModalContent";
 import { ModalHeader } from "@/components/ui/ModalHeader";
@@ -18,14 +17,14 @@ interface RoomPanelProps {
   onOpenItem: (itemId: string) => void;
 }
 
-/** Right-hand content panel for the focused room object. */
+/** Right-hand content panel for the focused room object. The monitor (showcase) opens MonitorDesktop instead. */
 export function RoomPanel({ id, portfolio, onClose, onOpenItem }: RoomPanelProps) {
   const ref = useRef<HTMLElement>(null);
   useEffect(() => {
     ref.current?.querySelector("button")?.focus();
   }, [id]);
 
-  const { items, projects, journalEntries, siteConfig } = portfolio;
+  const { items, journalEntries, siteConfig } = portfolio;
   let body: ReactNode;
   switch (id) {
     case "about":
@@ -35,9 +34,6 @@ export function RoomPanel({ id, portfolio, onClose, onOpenItem }: RoomPanelProps
           onClose={onClose}
         />
       );
-      break;
-    case "showcase":
-      body = <ShowcaseModalContent content={items.showcase} projects={projects} onOpen={onOpenItem} onClose={onClose} />;
       break;
     case "stack":
       body = <StackModalContent content={items.stack} categoryLabels={siteConfig.categoryLabels} onClose={onClose} />;
