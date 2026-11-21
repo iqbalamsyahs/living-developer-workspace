@@ -101,3 +101,23 @@ dialog::backdrop {
     animation: modal-in 180ms ease-out;
   }
 }
+
+/* Monitor desktop "boots" after the camera arrives: the screen brightens up from the dark glass. */
+@keyframes desktop-boot {
+  from {
+    opacity: 0;
+    filter: brightness(1.8) saturate(0.4);
+    transform: scale(0.985);
+  }
+  to {
+    opacity: 1;
+    filter: none;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .desktop-boot {
+    animation: desktop-boot 600ms ease-out;
+  }
+}
