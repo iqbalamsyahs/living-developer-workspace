@@ -15,3 +15,6 @@ node_modules/
 
 .vercel
 .env*
+
+# Blender build previews
+/blender/out/

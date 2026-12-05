@@ -18,6 +18,8 @@ export const ROOM_LABELS: Record<RoomId, string> = {
 
 export type Material = "wood" | "fabric" | "plastic" | "metal" | "glass" | "ceramic";
 export type Shape = "box" | "cylinder" | "sphere";
+/** Tag for the Blender build: these boxes get an organic builder instead of a beveled box. */
+export type Part = "mattress" | "pillow" | "blanket" | "cushion" | "curtain" | "shade" | "leaf" | "rug";
 
 /** A room object in three.js space (y up); `position` is the center, `size` the bounding box. */
 export interface Box {
@@ -27,9 +29,10 @@ export interface Box {
   glow?: boolean;
   mat?: Material;
   shape?: Shape;
+  part?: Part;
 }
 
-type BoxOpts = Pick<Box, "glow" | "mat" | "shape">;
+type BoxOpts = Pick<Box, "glow" | "mat" | "shape" | "part">;
 
 /**
  * Converts a design-spec sketch row `[x, y, z, w, d, h]` (x/y on the floor,
@@ -45,7 +48,7 @@ const FABRIC: BoxOpts = { mat: "fabric" };
 const PLASTIC: BoxOpts = { mat: "plastic" };
 const METAL: BoxOpts = { mat: "metal" };
 const METAL_CYL: BoxOpts = { mat: "metal", shape: "cylinder" };
-const LEAF: BoxOpts = { mat: "fabric", shape: "sphere" };
+const LEAF: BoxOpts = { mat: "fabric", shape: "sphere", part: "leaf" };
 
 const FLOOR_TONES = ["#6b4a3a", "#74513f", "#624334"];
 const BOOK_COLORS = ["#8c3b3b", "#3d4a66", "#c9915a", "#4f6b5a", "#d8c9b8", "#6a4e7a", "#a8613f", "#2c2540"];
@@ -94,8 +97,8 @@ export const DECOR: Box[] = [
   fromSketch(1.2, 0, 2.58, 2, 0.05, 0.04, "#2a2238", WOOD), // transom
   fromSketch(1.12, 0, 1.86, 2.16, 0.12, 0.05, "#3a2f48", WOOD), // sill
   fromSketch(0.85, 0.08, 3.5, 2.7, 0.03, 0.03, "#8d8f96", METAL), // curtain rod
-  fromSketch(0.92, 0.05, 1.4, 0.28, 0.1, 2.1, "#5a4a72", FABRIC), // curtain (left)
-  fromSketch(3.2, 0.05, 1.4, 0.28, 0.1, 2.1, "#5a4a72", FABRIC), // curtain (right)
+  fromSketch(0.92, 0.05, 1.4, 0.28, 0.1, 2.1, "#5a4a72", { mat: "fabric", part: "curtain" }), // curtain (left)
+  fromSketch(3.2, 0.05, 1.4, 0.28, 0.1, 2.1, "#5a4a72", { mat: "fabric", part: "curtain" }), // curtain (right)
 
   // Wall shelf
   fromSketch(0, 1.6, 2.3, 0.35, 1.4, 0.04, "#a9744f", WOOD),
@@ -110,7 +113,7 @@ export const DECOR: Box[] = [
   // Lamp
   fromSketch(0.97, 0.47, 1.12, 0.2, 0.2, 0.03, "#2c2540", METAL_CYL), // base
   fromSketch(1.0575, 0.5575, 1.15, 0.025, 0.025, 0.42, "#2c2540", METAL_CYL), // stem
-  fromSketch(0.93, 0.43, 1.55, 0.28, 0.28, 0.16, "#ffcf7a", { glow: true, shape: "cylinder" }), // shade
+  fromSketch(0.93, 0.43, 1.55, 0.28, 0.28, 0.16, "#ffcf7a", { glow: true, shape: "cylinder", part: "shade" }), // shade
 
   // Mug
   fromSketch(1.42, 0.7, 1.12, 0.09, 0.09, 0.11, "#d8c9b8", { mat: "ceramic", shape: "cylinder" }),
@@ -143,8 +146,8 @@ export const DECOR: Box[] = [
   ]),
 
   // Rug
-  fromSketch(3.2, 2.6, 0, 2.2, 2.6, 0.02, "#7a5c8a", FABRIC),
-  fromSketch(3.35, 2.75, 0, 1.9, 2.3, 0.022, "#6a4e7a", FABRIC), // inner border
+  fromSketch(3.2, 2.6, 0, 2.2, 2.6, 0.02, "#7a5c8a", { mat: "fabric", part: "rug" }),
+  fromSketch(3.35, 2.75, 0, 1.9, 2.3, 0.022, "#6a4e7a", { mat: "fabric", part: "rug" }), // inner border
 
   // Plant
   fromSketch(5.25, 5.15, 0, 0.5, 0.5, 0.4, "#a8613f", { mat: "ceramic", shape: "cylinder" }), // pot
@@ -181,12 +184,12 @@ export const OBJECTS: Record<RoomId, { boxes: Box[]; camera: CameraPose }> = {
       bedFrame,
       ...legs(0.24, 3.24, 2.08, 5.68, 0.08, 0, 0.12, "#3a2d27", WOOD),
       fromSketch(0.2, 3.1, 0, 2, 0.1, 1.0, "#4a3a33", WOOD), // headboard
-      fromSketch(0.3, 3.2, 0.45, 1.8, 0.03, 0.45, "#5a4a72", FABRIC), // headboard cushion
-      fromSketch(0.25, 3.22, 0.37, 1.9, 2.53, 0.2, "#d8c9b8", FABRIC), // mattress
-      fromSketch(0.32, 3.3, 0.57, 0.8, 0.45, 0.1, "#ece2d4", FABRIC), // pillow
-      fromSketch(1.28, 3.3, 0.57, 0.8, 0.45, 0.1, "#ece2d4", FABRIC), // pillow
-      fromSketch(0.22, 4.0, 0.57, 1.96, 1.78, 0.06, "#b5544d", FABRIC), // blanket
-      fromSketch(0.22, 3.9, 0.57, 1.96, 0.2, 0.08, "#c9665e", FABRIC), // blanket fold
+      fromSketch(0.3, 3.2, 0.45, 1.8, 0.03, 0.45, "#5a4a72", { mat: "fabric", part: "cushion" }), // headboard cushion
+      fromSketch(0.25, 3.22, 0.37, 1.9, 2.53, 0.2, "#d8c9b8", { mat: "fabric", part: "mattress" }), // mattress
+      fromSketch(0.32, 3.3, 0.57, 0.8, 0.45, 0.1, "#ece2d4", { mat: "fabric", part: "pillow" }), // pillow
+      fromSketch(1.28, 3.3, 0.57, 0.8, 0.45, 0.1, "#ece2d4", { mat: "fabric", part: "pillow" }), // pillow
+      fromSketch(0.22, 4.0, 0.57, 1.96, 1.78, 0.06, "#b5544d", { mat: "fabric", part: "blanket" }), // blanket
+      fromSketch(0.22, 3.9, 0.57, 1.96, 0.2, 0.08, "#c9665e", { mat: "fabric", part: "blanket" }), // blanket fold
     ],
     camera: cameraFor(bedFrame.position, [3, 2.2, 3]),
   },
