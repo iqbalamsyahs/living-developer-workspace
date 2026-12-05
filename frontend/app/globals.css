@@ -116,6 +116,25 @@ dialog::backdrop {
   }
 }
 
+/* Phone screen: wakes from black glass, and goes dark again when put down. */
+@keyframes phone-on {
+  from {
+    opacity: 0;
+    filter: brightness(1.6);
+  }
+  to {
+    opacity: 1;
+    filter: none;
+  }
+}
+
+@keyframes phone-off {
+  to {
+    opacity: 0;
+    filter: brightness(0.3);
+  }
+}
+
 /* Leaving: the screen dims back to dark glass before the camera flies off. */
 @keyframes desktop-leave {
   to {
@@ -130,5 +149,11 @@ dialog::backdrop {
   }
   .desktop-leave {
     animation: desktop-leave 220ms ease-in forwards;
+  }
+  .phone-on {
+    animation: phone-on 500ms ease-out;
+  }
+  .phone-off {
+    animation: phone-off 220ms ease-in forwards;
   }
 }

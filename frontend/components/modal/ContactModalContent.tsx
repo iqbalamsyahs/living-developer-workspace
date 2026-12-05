@@ -1,11 +1,11 @@
 "use client";
 
-import { useState } from "react";
 import { CheckIcon, CopyIcon, EnvelopeClosedIcon } from "@radix-ui/react-icons";
 import type { ContentItem } from "@/lib/portfolio";
 import { Button } from "@/components/ui/Button";
 import { ModalHeader } from "@/components/ui/ModalHeader";
 import { RichText } from "@/components/ui/RichText";
+import { useCopy } from "@/hooks/useCopy";
 
 interface ContactModalContentProps {
   content: ContentItem;
@@ -18,18 +18,8 @@ interface ContactModalContentProps {
  */
 export function ContactModalContent({ content, onClose }: ContactModalContentProps) {
   const contact = content.contact;
-  const [copied, setCopied] = useState(false);
-
-  const copyEmail = async () => {
-    if (!contact) return;
-    try {
-      await navigator.clipboard.writeText(contact.email);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch {
-      // Clipboard blocked — the mailto link beside it still works.
-    }
-  };
+  const { copied, copy } = useCopy();
+  const copyEmail = () => (contact ? copy(contact.email) : undefined);
 
   return (
     <>
