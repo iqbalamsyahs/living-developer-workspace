@@ -2,7 +2,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { buildPortfolio } from "./portfolio.ts";
 import {
+  ALL_LABEL,
   CASCADE,
+  CONTEXT_LABELS,
   countByCategory,
   filterProjects,
   initialWindows,
@@ -101,4 +103,9 @@ test("resize re-clamps every window into the smaller area", () => {
   assert.deepEqual(s.area, { width: 700, height: 500 });
   assert.equal(s.windows[0].x, 700 - WINDOW_SIZE.width);
   assert.equal(s.windows[0].y, 500 - WINDOW_SIZE.height);
+});
+
+test("desktop labels are English like the rest of the site", () => {
+  assert.equal(ALL_LABEL, "All");
+  assert.deepEqual(CONTEXT_LABELS, { office: "Office", freelance: "Freelance", personal: "Personal" });
 });

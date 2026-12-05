@@ -95,7 +95,7 @@ export interface ContentItem {
   outcomes?: string[];
   /** project only: desktop app sidebar group. */
   category?: ProjectCategory;
-  /** project only: where the work was done (Kantor / Freelance / Personal label). */
+  /** project only: where the work was done (Office / Freelance / Personal label). */
   context?: ProjectContext;
   /** Teaser shown on cards; falls back to a slice of the body. */
   summary?: string;

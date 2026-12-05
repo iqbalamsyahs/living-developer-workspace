@@ -8,12 +8,12 @@ export const CATEGORY_LABELS: Record<ProjectCategory, string> = {
 };
 
 export const CONTEXT_LABELS: Record<ProjectContext, string> = {
-  office: "Kantor",
+  office: "Office",
   freelance: "Freelance",
   personal: "Personal",
 };
 
-export const ALL_LABEL = "Semua";
+export const ALL_LABEL = "All";
 
 export type CategoryFilter = ProjectCategory | "all";
 

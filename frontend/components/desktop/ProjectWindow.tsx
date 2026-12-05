@@ -80,7 +80,7 @@ export function ProjectWindow({ win, area, project, onFocus, onClose, onToggleMa
           id={`win-${project.id}-close`}
           type="button"
           onClick={onClose}
-          aria-label="Tutup"
+          aria-label="Close"
           className="rounded-sm p-1.5 text-text-secondary hover:bg-line hover:text-text-primary"
         >
           <Cross2Icon aria-hidden="true" />

@@ -89,7 +89,7 @@ export function MonitorDesktop({ projects, brand, onExit }: MonitorDesktopProps)
     <div
       ref={rootRef}
       role="region"
-      aria-label="Proyek"
+      aria-label="Projects"
       tabIndex={-1}
       onAnimationEnd={(e) => {
         if (e.animationName === "desktop-leave") onExit();
@@ -99,14 +99,14 @@ export function MonitorDesktop({ projects, brand, onExit }: MonitorDesktopProps)
     >
       <div className="flex shrink-0 items-center justify-between border-b border-line bg-surface/80 px-4" style={{ height: BAR }}>
         <span className="font-display text-sm text-primary">{brand}</span>
-        <span className="font-mono text-xs text-text-secondary">{top ? byId.get(top.id)?.title : "Proyek"}</span>
+        <span className="font-mono text-xs text-text-secondary">{top ? byId.get(top.id)?.title : "Projects"}</span>
         <button
           type="button"
           onClick={exit}
           className="flex items-center gap-1.5 rounded-sm px-2 py-1 text-sm text-text-secondary hover:bg-line hover:text-text-primary"
         >
           <ArrowLeftIcon aria-hidden="true" />
-          Kembali ke kamar
+          Back to room
         </button>
       </div>
 

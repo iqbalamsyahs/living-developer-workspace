@@ -21,7 +21,7 @@ interface ProjectsAppProps {
 
 const FILTERS: CategoryFilter[] = ["all", ...PROJECT_CATEGORIES];
 
-/** The "Proyek" app filling the desktop: category sidebar + thumbnail grid. */
+/** The "Projects" app filling the desktop: category sidebar + thumbnail grid. */
 export function ProjectsApp({ projects, onOpen }: ProjectsAppProps) {
   const [filter, setFilter] = useState<CategoryFilter>("all");
   const counts = countByCategory(projects);
@@ -29,7 +29,7 @@ export function ProjectsApp({ projects, onOpen }: ProjectsAppProps) {
 
   return (
     <div className="flex h-full min-h-0">
-      <nav aria-label="Kategori proyek" className="flex w-48 shrink-0 flex-col gap-1 border-r border-line p-3">
+      <nav aria-label="Project categories" className="flex w-48 shrink-0 flex-col gap-1 border-r border-line p-3">
         {FILTERS.map((f) => (
           <button
             key={f}
@@ -47,7 +47,7 @@ export function ProjectsApp({ projects, onOpen }: ProjectsAppProps) {
       </nav>
 
       <ul className="grid flex-1 auto-rows-min grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] gap-4 overflow-y-auto p-4">
-        {shown.length === 0 && <li className="col-span-full text-sm text-text-secondary">Belum ada proyek di kategori ini.</li>}
+        {shown.length === 0 && <li className="col-span-full text-sm text-text-secondary">No projects in this category yet.</li>}
         {shown.map((p) => (
           <li key={p.id}>
             <button
