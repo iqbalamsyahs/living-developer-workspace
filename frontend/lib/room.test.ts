@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { buildPortfolio } from "./portfolio.ts";
-import { activeRoomIds, clampTarget, fromSketch, MONITOR_SCREEN, OBJECTS, ORBIT_LIMITS, OVERVIEW, ROOM_ORDER, screenFacingPose } from "./room.ts";
+import { activeRoomIds, clampTarget, fitDistance, fromSketch, MONITOR_SCREEN, OBJECTS, ORBIT_LIMITS, OVERVIEW, ROOM_ORDER, screenFacingPose } from "./room.ts";
 
 test("fromSketch maps sketch (x,y floor; z up) to a centered three.js box", () => {
   const b = fromSketch(0, 0, -0.2, 6, 6, 0.2, "#6b4a3a");
@@ -59,4 +59,9 @@ test("screenFacingPose looks straight at the monitor screen, sized by the limiti
   assert.ok(Math.abs(dist(wide) - w / 2 / (t * (16 / 9) * 0.86)) < 1e-9);
   const ultra = screenFacingPose(MONITOR_SCREEN, 35, 2.4, 0.86);
   assert.ok(Math.abs(dist(ultra) - h / 2 / (t * 0.86)) < 1e-9);
+});
+
+test("fitDistance frames a portrait phone screen by its height", () => {
+  const t = Math.tan((35 * Math.PI) / 360);
+  assert.ok(Math.abs(fitDistance(0.15, 0.29, 35, 16 / 9, 0.8) - 0.145 / (t * 0.8)) < 1e-9);
 });

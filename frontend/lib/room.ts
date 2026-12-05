@@ -171,7 +171,8 @@ const bookshelfCenter: Vec3 = [5.2, 1.3, 0.45];
 const bedFrame = fromSketch(0.2, 3.2, 0.12, 2, 2.6, 0.25, "#4a3a33", WOOD);
 const pc = fromSketch(3.0, 0.35, 1.12, 0.38, 0.85, 0.82, "#3a3d47", PLASTIC);
 const poster = fromSketch(0, 4.0, 2.0, 0.04, 1.2, 1.4, "#1c1a22", WOOD);
-const phone = fromSketch(1.25, 1.0, 1.12, 0.18, 0.32, 0.015, "#111111", PLASTIC);
+export const PHONE_BODY = fromSketch(1.25, 1.0, 1.12, 0.18, 0.32, 0.015, "#111111", PLASTIC);
+export const PHONE_SCREEN = fromSketch(1.265, 1.015, 1.135, 0.15, 0.29, 0.002, "#1f2c4a", GLOW);
 
 export const OBJECTS: Record<RoomId, { boxes: Box[]; camera: CameraPose }> = {
   about: {
@@ -245,12 +246,18 @@ export const OBJECTS: Record<RoomId, { boxes: Box[]; camera: CameraPose }> = {
   },
   contact: {
     boxes: [
-      phone,
-      fromSketch(1.265, 1.015, 1.135, 0.15, 0.29, 0.002, "#1f2c4a", GLOW), // screen
+      PHONE_BODY,
+      PHONE_SCREEN,
     ],
-    camera: cameraFor(phone.position, [2.0, 1.5, 2.5]),
+    camera: cameraFor(PHONE_BODY.position, [2.0, 1.5, 2.5]),
   },
 };
+
+/** Distance at which a w×h rect, facing the camera, fills `fill` of the limiting viewport axis. */
+export function fitDistance(w: number, h: number, fovDeg: number, aspect: number, fill: number): number {
+  const t = Math.tan((fovDeg * Math.PI) / 360);
+  return Math.max(h / 2 / (t * fill), w / 2 / (t * aspect * fill));
+}
 
 /**
  * Camera on the screen's front normal (+z), close enough that the screen fills `fill` of the
@@ -258,8 +265,7 @@ export const OBJECTS: Record<RoomId, { boxes: Box[]; camera: CameraPose }> = {
  */
 export function screenFacingPose(screen: Box, fovDeg: number, aspect: number, fill: number): CameraPose {
   const [w, h, depth] = screen.size;
-  const t = Math.tan((fovDeg * Math.PI) / 360);
-  const d = Math.max(h / 2 / (t * fill), w / 2 / (t * aspect * fill));
+  const d = fitDistance(w, h, fovDeg, aspect, fill);
   const [x, y, z] = screen.position;
   return { position: [x, y, z + depth / 2 + d], target: screen.position };
 }
