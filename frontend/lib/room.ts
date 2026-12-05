@@ -168,6 +168,10 @@ function cameraFor(target: Vec3, offset: Vec3): CameraPose {
 
 export const CAMERA_FOV = 35;
 
+/** The Blender-built room (see blender/build_room.py). Glow materials are named `glow_<hex>`. */
+export const ROOM_GLB = "/models/room.glb";
+export const GLOW_PREFIX = "glow_";
+
 export const MONITOR_SCREEN = fromSketch(1.62, 0.44, 1.5, 1.16, 0.025, 0.62, "#16302b", GLOW);
 // [indent, width] of each fake code line, top to bottom.
 const CODE_LINES: [number, number][] = [[0, 0.42], [0.06, 0.6], [0.12, 0.34], [0.12, 0.52], [0.06, 0.2], [0, 0.12], [0, 0.48], [0.06, 0.38]];
