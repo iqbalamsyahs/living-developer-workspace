@@ -49,7 +49,7 @@
   - `export const PROJECT_CATEGORIES: readonly ProjectCategory[]` (order above), `export const PROJECT_CONTEXTS: readonly ProjectContext[]`
   - `ContentItem.category?: ProjectCategory`, `ContentItem.context?: ProjectContext` (project only)
 
-- [ ] **Step 1: Write the failing tests** in `frontend/lib/portfolio.test.ts`:
+- [x] **Step 1: Write the failing tests** in `frontend/lib/portfolio.test.ts`:
 
 ```ts
 test("project category and context pass through when valid", () => {
@@ -66,10 +66,10 @@ test("unknown or missing category/context become undefined", () => {
 });
 ```
 
-- [ ] **Step 2: Run** `cd frontend && node --test lib/portfolio.test.ts` → FAIL (type/field missing).
-- [ ] **Step 3: Implement.** `RawProject` gets `category?: string; context?: string`; `buildPortfolio` keeps a value only if it is in `PROJECT_CATEGORIES` / `PROJECT_CONTEXTS`. Schema: two `string` fields named `category` ("Category") and `context` ("Work context") with `options: { list: [{title, value}...], layout: 'radio' }` using the labels/values from Global Constraints. Query: append `category, context`.
-- [ ] **Step 4: Run** `cd frontend && node --test lib/portfolio.test.ts lib/room.test.ts` → PASS; `cd studio-portofolio && pnpm exec tsc --noEmit` → no errors.
-- [ ] **Step 5: Commit** `feat(cms): project category and work context`.
+- [x] **Step 2: Run** `cd frontend && node --test lib/portfolio.test.ts` → FAIL (type/field missing).
+- [x] **Step 3: Implement.** `RawProject` gets `category?: string; context?: string`; `buildPortfolio` keeps a value only if it is in `PROJECT_CATEGORIES` / `PROJECT_CONTEXTS`. Schema: two `string` fields named `category` ("Category") and `context` ("Work context") with `options: { list: [{title, value}...], layout: 'radio' }` using the labels/values from Global Constraints. Query: append `category, context`.
+- [x] **Step 4: Run** `cd frontend && node --test lib/portfolio.test.ts lib/room.test.ts` → PASS; `cd studio-portofolio && pnpm exec tsc --noEmit` → no errors.
+- [x] **Step 5: Commit** `feat(cms): project category and work context`.
 
 ---
 
@@ -84,20 +84,20 @@ test("unknown or missing category/context become undefined", () => {
 - Consumes: field names/values from Task 1.
 - Produces: `content/content.ndjson` with 8 `project` documents; owner imports it.
 
-- [ ] **Step 1: Copy screenshots.** From `.playwright-mcp/cengli/`: `03b-balances-full.png`, `07b-itemized-receipt-full.png`, `04-settle-up.png`, `02-group-detail.png`, `01-groups.png`, `08-balances-dark.png`. From `.playwright-mcp/acfc/`: `01-home-hero.png`, `02-services.png`, `03-sub-company.png`, `04-mobile.png`. Make the Cengli cover: `03b-balances-full.png` centered on a 1600×900 canvas filled `#0F0D17`, saved as `content/images/cengli/cover.png` (one-off `node -e` with `sharp` from `frontend/node_modules`; height fit, no upscale beyond 900). These are already sanitized per the drafts.
-- [ ] **Step 2: Update tests** in `content/build-import.test.mjs`:
+- [x] **Step 1: Copy screenshots.** From `.playwright-mcp/cengli/`: `03b-balances-full.png`, `07b-itemized-receipt-full.png`, `04-settle-up.png`, `02-group-detail.png`, `01-groups.png`, `08-balances-dark.png`. From `.playwright-mcp/acfc/`: `01-home-hero.png`, `02-services.png`, `03-sub-company.png`, `04-mobile.png`. Make the Cengli cover: `03b-balances-full.png` centered on a 1600×900 canvas filled `#0F0D17`, saved as `content/images/cengli/cover.png` (one-off `node -e` with `sharp` from `frontend/node_modules`; height fit, no upscale beyond 900). These are already sanitized per the drafts.
+- [x] **Step 2: Update tests** in `content/build-import.test.mjs`:
   - project count `8`;
   - every project has `category` in `["dashboards","web-apps","e-learning","websites"]` and `context` in `["office","freelance","personal"]`;
   - image regex becomes `/^image@(https|file):\/\//`;
   - link whitelist adds `https://github.com/iqbalamsyahs/cengli` and `https://acfcapitals.com/`;
   - `project-cengli` and `project-acfc` have non-empty `body`, `role`, `techStack`, `highlights`, and `gallery.length >= 3`.
-- [ ] **Step 3: Run** `node --test content/build-import.test.mjs` → FAIL.
-- [ ] **Step 4: Implement.**
+- [x] **Step 3: Run** `node --test content/build-import.test.mjs` → FAIL.
+- [x] **Step 4: Implement.**
   - `data.mjs`: add `category`/`context` to the 6 existing entries: `cmms` dashboards/office, `new-virtual-cubicle` dashboards/office, `vyneapple-landing`/`vyneapple-app`/`vyneapple-cms` e-learning/office, `mindtrex-academy` e-learning/office.
   - Add `cengli` (web-apps/personal) and `acfc` (websites/freelance) with title, slug, date, role, summary, techStack, highlights, outcomes (omit if the draft section is empty), body paragraphs, links, all copied verbatim from `docs/projects/cengli.md` and `docs/projects/acfc.md`. Respect the drafts' unchecked "Before publish" items (no "atomic", no claimed users). Link labels: "GitHub", "Visit site".
   - `build-import.mjs`: emit the optional fields only when present; `body` via the existing `block()`; `gallery` as `image()` items with `_key`; local images use `image@file:///${absolute path}` resolved with `fileURLToPath(new URL("./images/...", import.meta.url))`.
-- [ ] **Step 5: Run** `node content/build-import.mjs && node --test content/build-import.test.mjs` → PASS.
-- [ ] **Step 6: Commit** `feat(content): tag projects; add Cengli and ACFC` (include `content/images/`).
+- [x] **Step 5: Run** `node content/build-import.mjs && node --test content/build-import.test.mjs` → PASS.
+- [x] **Step 6: Commit** `feat(content): tag projects; add Cengli and ACFC` (include `content/images/`).
 - [ ] **Step 7: Owner imports** (not the agent): in `studio-portofolio/`, `pnpm sanity schema deploy` if used, then `pnpm sanity dataset import ../content/content.ndjson <dataset> --replace`. Tell the owner the exact command; do not run it.
 
 ---
@@ -126,17 +126,17 @@ test("unknown or missing category/context become undefined", () => {
   - `windowsReducer(s: WindowsState, a: WindowAction): WindowsState`, `initialWindows(area): WindowsState`, `topWindow(s): DesktopWindow | undefined`
   - Window width/height on render = `min(WINDOW_SIZE, area)`; positions clamp so the window stays fully inside `area`.
 
-- [ ] **Step 1: Write failing tests** in `frontend/lib/desktop.test.ts` (projects built with `buildPortfolio`):
+- [x] **Step 1: Write failing tests** in `frontend/lib/desktop.test.ts` (projects built with `buildPortfolio`):
   - `filterProjects(..., "all")` returns all; `"web-apps"` returns only those; an uncategorized project appears only in `"all"`.
   - `countByCategory` on `[web-apps, web-apps, undefined]` → `{ all: 3, "web-apps": 2, dashboards: 0, "e-learning": 0, websites: 0 }`.
   - `initials("Cengli — Group Expense")` → `"CG"`; `initials("ACFC")` → `"A"`; `initials("")` → `"?"`.
   - `screenRect(1920, 1080)`: height `1080*0.86 = 928.8`, width `928.8*SCREEN_ASPECT`, but width `> 1920*0.86`, so width-limited: `width = 1651.2`, `height = 1651.2/SCREEN_ASPECT`, centered (`left = (1920-1651.2)/2`).
   - `screenRect(800, 700)`: width-limited `688` → height `≈367.6 < 520` → `height = 520`, `width = 880 > 800-32` → `width = 768`; `left = 16`, `top = 90`.
   - Reducer: `open` a then b → b has higher `z`, b offset by `CASCADE` from a; `open` a again → no new window, a becomes top; `closeTop` removes the highest-z window; `closeTop` on empty → same state; `move` to `(-50, 9999)` clamps to `x = 0`, `y = area.height − min(420, area.height)`; `toggleMax` flips `maximized` and makes it top; `resize` to a smaller area re-clamps every window.
-- [ ] **Step 2: Run** `cd frontend && node --test lib/desktop.test.ts` → FAIL.
-- [ ] **Step 3: Implement** `frontend/lib/desktop.ts` (no React, no three imports). Cascade wraps back to `(CASCADE, CASCADE)` when the next position would not fit.
-- [ ] **Step 4: Run** `node --test lib/desktop.test.ts` → PASS.
-- [ ] **Step 5: Commit** `feat(desktop): window reducer and screen layout math`.
+- [x] **Step 2: Run** `cd frontend && node --test lib/desktop.test.ts` → FAIL.
+- [x] **Step 3: Implement** `frontend/lib/desktop.ts` (no React, no three imports). Cascade wraps back to `(CASCADE, CASCADE)` when the next position would not fit.
+- [x] **Step 4: Run** `node --test lib/desktop.test.ts` → PASS.
+- [x] **Step 5: Commit** `feat(desktop): window reducer and screen layout math`.
 
 ---
 
@@ -155,11 +155,11 @@ test("unknown or missing category/context become undefined", () => {
   - `screenFacingPose(screen: Box, fovDeg: number, aspect: number, fill: number): CameraPose` — camera on the screen's front normal (+z in three space), `target` = screen center, distance `d = max(h/2 / (tan(fov/2)·fill), w/2 / (tan(fov/2)·aspect·fill))` where `w,h` = screen `size[0]`, `size[1]`; position `[cx, cy, cz + size[2]/2 + d]`.
   - `DesktopSceneProps.onArrive?: (focus: RoomId | null) => void` — called once when a flight ends (also immediately in reduced motion).
 
-- [ ] **Step 1: Write failing test** in `room.test.ts`: for `screenFacingPose(MONITOR_SCREEN, 35, 16/9, 0.86)`, `target` equals `MONITOR_SCREEN.position`, `position[0..1]` equal target x/y, and the z distance (minus `size[2]/2`) equals the width term `0.58 / (tan(17.5°)·(16/9)·0.86)`, since 16/9 < `SCREEN_ASPECT` makes width the limit; for aspect `2.4` it equals the height term `0.31 / (tan(17.5°)·0.86)`.
-- [ ] **Step 2: Run** `node --test lib/room.test.ts` → FAIL.
-- [ ] **Step 3: Implement.** In `CameraRig`, when `focus === "showcase"` the pose is `screenFacingPose(MONITOR_SCREEN, CAMERA_FOV, size.width/size.height, MONITOR_FILL)` (read `size` from `useThree`; recompute on resize so the rect stays aligned). Call `onArrive(focus)` where the flight currently sets `anim.current = null`. Monitor hover label/glow stay as they are.
-- [ ] **Step 4: Run** `node --test lib/room.test.ts` → PASS; `cd frontend && pnpm exec tsc --noEmit` → clean.
-- [ ] **Step 5: Commit** `feat(scene): head-on monitor pose and arrival callback`.
+- [x] **Step 1: Write failing test** in `room.test.ts`: for `screenFacingPose(MONITOR_SCREEN, 35, 16/9, 0.86)`, `target` equals `MONITOR_SCREEN.position`, `position[0..1]` equal target x/y, and the z distance (minus `size[2]/2`) equals the width term `0.58 / (tan(17.5°)·(16/9)·0.86)`, since 16/9 < `SCREEN_ASPECT` makes width the limit; for aspect `2.4` it equals the height term `0.31 / (tan(17.5°)·0.86)`.
+- [x] **Step 2: Run** `node --test lib/room.test.ts` → FAIL.
+- [x] **Step 3: Implement.** In `CameraRig`, when `focus === "showcase"` the pose is `screenFacingPose(MONITOR_SCREEN, CAMERA_FOV, size.width/size.height, MONITOR_FILL)` (read `size` from `useThree`; recompute on resize so the rect stays aligned). Call `onArrive(focus)` where the flight currently sets `anim.current = null`. Monitor hover label/glow stay as they are.
+- [x] **Step 4: Run** `node --test lib/room.test.ts` → PASS; `cd frontend && pnpm exec tsc --noEmit` → clean.
+- [x] **Step 5: Commit** `feat(scene): head-on monitor pose and arrival callback`.
 
 ---
 
@@ -175,12 +175,12 @@ test("unknown or missing category/context become undefined", () => {
 - Consumes: Task 3 exports; `ProjectDetail` (`components/showcase/ProjectDetail.tsx`), `SanityImage`, `TechPill`.
 - Produces: `MonitorDesktop({ projects, onExit, reducedMotion }: { projects: ContentItem[]; onExit: () => void; reducedMotion: boolean })`.
 
-- [ ] **Step 1: Read** `frontend/node_modules/next/dist/docs/` for client component guidance; read `ProjectDetail.tsx` fully to confirm it renders nothing for missing fields.
-- [ ] **Step 2: Implement `MonitorDesktop`.** `position: fixed` at `screenRect(innerWidth, innerHeight)`, `z-20` (above HUD/RoomPanel z-10, below Modal top layer), `role="dialog" aria-label="Proyek"`, `bg-background`, `border border-line`. Top bar: brand on the left, a "Kembali ke kamar" button (calls `onExit`) on the right. Boot: opacity + slight scale-in under 1s, skipped when `reducedMotion`. Esc listener: if `topWindow` exists dispatch `closeTop`, else `onExit()`; `stopPropagation` so `HomeClient`'s Esc handler does not also fire (or `HomeClient` skips its handler while the desktop is open — pick one, see Task 6).
-- [ ] **Step 3: Implement `ProjectsApp`.** Sidebar buttons "Semua" + the four labels, each with `countByCategory` count, `aria-pressed` on the active one. Grid of `<button>` thumbnails: `SanityImage` (16/9) or an initials placeholder (`initials(title)` on `bg-surface` with `text-primary`), title, and the context label pill when present. Click/Enter → `open`.
-- [ ] **Step 4: Implement `ProjectWindow`.** Absolutely positioned inside the desktop at `x/y`, size `min(WINDOW_SIZE, area)` or the full area when maximized, `zIndex = z`. Pointer-down anywhere → `focus`. Title bar: title (truncate), maximize toggle, close (`aria-label`s "Maximize"/"Restore"/"Tutup"). Body scrolls (`overflow-y-auto`) and renders `ProjectDetail`. On open, move focus to the window's close button.
-- [ ] **Step 5: Run** `cd frontend && pnpm exec tsc --noEmit && pnpm lint` → clean.
-- [ ] **Step 6: Commit** `feat(desktop): monitor desktop overlay, projects app, windows`.
+- [x] **Step 1: Read** `frontend/node_modules/next/dist/docs/` for client component guidance; read `ProjectDetail.tsx` fully to confirm it renders nothing for missing fields.
+- [x] **Step 2: Implement `MonitorDesktop`.** `position: fixed` at `screenRect(innerWidth, innerHeight)`, `z-20` (above HUD/RoomPanel z-10, below Modal top layer), `role="dialog" aria-label="Proyek"`, `bg-background`, `border border-line`. Top bar: brand on the left, a "Kembali ke kamar" button (calls `onExit`) on the right. Boot: opacity + slight scale-in under 1s, skipped when `reducedMotion`. Esc listener: if `topWindow` exists dispatch `closeTop`, else `onExit()`; `stopPropagation` so `HomeClient`'s Esc handler does not also fire (or `HomeClient` skips its handler while the desktop is open — pick one, see Task 6).
+- [x] **Step 3: Implement `ProjectsApp`.** Sidebar buttons "Semua" + the four labels, each with `countByCategory` count, `aria-pressed` on the active one. Grid of `<button>` thumbnails: `SanityImage` (16/9) or an initials placeholder (`initials(title)` on `bg-surface` with `text-primary`), title, and the context label pill when present. Click/Enter → `open`.
+- [x] **Step 4: Implement `ProjectWindow`.** Absolutely positioned inside the desktop at `x/y`, size `min(WINDOW_SIZE, area)` or the full area when maximized, `zIndex = z`. Pointer-down anywhere → `focus`. Title bar: title (truncate), maximize toggle, close (`aria-label`s "Maximize"/"Restore"/"Tutup"). Body scrolls (`overflow-y-auto`) and renders `ProjectDetail`. On open, move focus to the window's close button.
+- [x] **Step 5: Run** `cd frontend && pnpm exec tsc --noEmit && pnpm lint` → clean.
+- [x] **Step 6: Commit** `feat(desktop): monitor desktop overlay, projects app, windows`.
 
 ---
 
@@ -194,7 +194,7 @@ test("unknown or missing category/context become undefined", () => {
 **Interfaces:**
 - Consumes: `MonitorDesktop` (Task 5), `DesktopScene` `onArrive` (Task 4).
 
-- [ ] **Step 1: Implement.** State `arrived: RoomId | null` set from `onArrive`. When `focus === "showcase"`: render no `RoomPanel` and no `IntroCard`; render `MonitorDesktop` only when `arrived === "showcase"` (and `showHUD`). `onExit` = existing `closePanel`. Skip `HomeClient`'s Esc handler while `focus === "showcase"` (the desktop owns Esc). Clicking the 3D background still calls `closePanel` — the overlay covers the screen area only, so clicks outside it reach the canvas.
-- [ ] **Step 2: Run** `cd frontend && pnpm exec tsc --noEmit && pnpm lint && node --test lib/*.test.ts && pnpm build` → all pass.
-- [ ] **Step 3: Manual check** with `pnpm dev` at 1920×1080 and 900×700 (use the `run` skill or a browser): monitor click → zoom → boot → app; filter by category; open Cengli and ACFC, drag, stack, maximize; Esc closes windows one by one, then exits and focus lands on the Projects nav button; resize while open; reduced motion (DevTools emulation) has no fly/boot; toggle Standard View while open leaves no overlay; a project with no cover shows initials. Screenshot each to the scratchpad.
-- [ ] **Step 4: Commit** `feat: monitor opens the desktop OS; remove projects side panel`.
+- [x] **Step 1: Implement.** State `arrived: RoomId | null` set from `onArrive`. When `focus === "showcase"`: render no `RoomPanel` and no `IntroCard`; render `MonitorDesktop` only when `arrived === "showcase"` (and `showHUD`). `onExit` = existing `closePanel`. Skip `HomeClient`'s Esc handler while `focus === "showcase"` (the desktop owns Esc). Clicking the 3D background still calls `closePanel` — the overlay covers the screen area only, so clicks outside it reach the canvas.
+- [x] **Step 2: Run** `cd frontend && pnpm exec tsc --noEmit && pnpm lint && node --test lib/*.test.ts && pnpm build` → all pass.
+- [x] **Step 3: Manual check** with `pnpm dev` at 1920×1080 and 900×700 (use the `run` skill or a browser): monitor click → zoom → boot → app; filter by category; open Cengli and ACFC, drag, stack, maximize; Esc closes windows one by one, then exits and focus lands on the Projects nav button; resize while open; reduced motion (DevTools emulation) has no fly/boot; toggle Standard View while open leaves no overlay; a project with no cover shows initials. Screenshot each to the scratchpad.
+- [x] **Step 4: Commit** `feat: monitor opens the desktop OS; remove projects side panel`.
