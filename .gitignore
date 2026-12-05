@@ -18,3 +18,4 @@ node_modules/
 
 # Blender build previews
 /blender/out/
+__pycache__/

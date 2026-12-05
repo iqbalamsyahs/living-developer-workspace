@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { DECOR, MONITOR_SCREEN, PHONE_BODY, PHONE_SCREEN, ROOM_ORDER, type Part } from "../lib/room.ts";
 import { roomSpec } from "./export-room.ts";
 
@@ -16,4 +17,9 @@ test("organic parts are tagged", () => {
   const parts = new Set(Object.values(roomSpec().groups).flat().map((b) => b.part).filter(Boolean));
   const want: Part[] = ["mattress", "pillow", "blanket", "cushion", "curtain", "shade", "leaf", "rug"];
   for (const p of want) assert.ok(parts.has(p), p);
+});
+
+test("committed blender/room.json matches room.ts (run `node scripts/export-room.ts` after editing room.ts)", () => {
+  const committed: unknown = JSON.parse(readFileSync(new URL("../../blender/room.json", import.meta.url), "utf8"));
+  assert.deepEqual(committed, JSON.parse(JSON.stringify(roomSpec())));
 });

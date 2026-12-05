@@ -2,6 +2,7 @@
 
 Run: blender -b -P blender/build_room.py -- [--no-bake] [--preview] [--samples N] [--cpu]
 """
+import hashlib
 import json
 import math
 import os
@@ -13,6 +14,7 @@ import numpy as np
 from mathutils import Matrix
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.dont_write_bytecode = True  # no __pycache__ next to shapes.py
 sys.path.insert(0, HERE)
 import shapes  # noqa: E402
 
@@ -87,6 +89,9 @@ def build(spec):
             obj.parent = root
             obj.location = obj.location - root.location
     decor = bpy.data.objects["decor"]
+    # frontend/lib/room-glb.test.ts compares this with the committed room.json, so a stale GLB fails the tests.
+    with open(SPEC, "rb") as f:
+        decor["room_json_sha256"] = hashlib.sha256(f.read()).hexdigest()
     for make in shapes.PERSONAL_PROPS:
         for obj, color, mat in make():
             obj.data.materials.append(material({"color": color, "mat": mat}))
@@ -308,6 +313,7 @@ def export():
         export_image_quality=85,
         export_cameras=False,
         export_lights=False,
+        export_extras=True,
     )
     print(f"wrote {OUT_GLB} ({os.path.getsize(OUT_GLB)} bytes)")
 

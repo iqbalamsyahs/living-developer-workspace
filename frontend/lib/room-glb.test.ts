@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { readGlbJson, type GltfJson } from "./glb.ts";
 import { type Box, GLOW_PREFIX, MONITOR_SCREEN, PHONE_BODY, PHONE_SCREEN, ROOM_ORDER, type Vec3 } from "./room.ts";
@@ -55,3 +56,9 @@ test("monitor_screen bounds match MONITOR_SCREEN", () => assertBoxClose(worldBou
 test("phone_screen bounds match PHONE_SCREEN", () => assertBoxClose(worldBounds("phone_screen"), PHONE_SCREEN, 0.005));
 
 test("glow materials carry the prefix", () => assert.ok(json.materials.some((m) => m.name?.startsWith(GLOW_PREFIX))));
+
+test("room.glb was built from the committed room.json (rebuild with blender/build_room.py)", () => {
+  const sha = createHash("sha256").update(readFileSync(new URL("../../blender/room.json", import.meta.url))).digest("hex");
+  const decor = json.nodes.find((n) => n.name === "decor");
+  assert.equal(decor?.extras?.room_json_sha256, sha);
+});

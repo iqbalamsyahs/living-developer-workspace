@@ -1,6 +1,6 @@
 export interface GltfJson {
   scenes: { nodes: number[] }[];
-  nodes: { name?: string; mesh?: number; children?: number[]; translation?: number[]; rotation?: number[]; scale?: number[] }[];
+  nodes: { name?: string; mesh?: number; children?: number[]; translation?: number[]; rotation?: number[]; scale?: number[]; extras?: Record<string, unknown> }[];
   meshes: { primitives: { attributes: { POSITION: number } }[] }[];
   accessors: { min: number[]; max: number[] }[];
   materials: { name?: string }[];
