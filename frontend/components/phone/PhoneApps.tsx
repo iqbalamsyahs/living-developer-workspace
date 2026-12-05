@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from "react";
 import { ArrowLeftIcon, CheckIcon, CopyIcon, PaperPlaneIcon } from "@radix-ui/react-icons";
 import type { RawImage } from "@/lib/portfolio";
-import { greeting, mailtoHref } from "@/lib/phone";
+import { greeting, mailtoFits, mailtoHref } from "@/lib/phone";
 import { SanityImage } from "@/components/ui/SanityImage";
 import { useCopy } from "@/hooks/useCopy";
 
@@ -38,10 +38,11 @@ export function MessagesApp({ name, email, blurb, photo, sent, onSent, onBack }:
   const message = useCopy();
   const address = useCopy();
   const last = sent.at(-1);
+  const tooLong = !mailtoFits(email, draft.trim());
 
   const send = () => {
     const text = draft.trim();
-    if (!text) return;
+    if (!text || tooLong) return;
     onSent(text);
     setDraft("");
     window.open(mailtoHref(email, text), "_self");
@@ -87,6 +88,11 @@ export function MessagesApp({ name, email, blurb, photo, sent, onSent, onBack }:
         {message.copied ? "Message copied to clipboard" : address.copied ? "Email copied to clipboard" : ""}
       </p>
 
+      {tooLong && (
+        <p id="phone-too-long" className="shrink-0 px-3 pt-2 text-xs text-primary">
+          Too long for a mail link. Shorten it, or copy it into your email.
+        </p>
+      )}
       <form
         className="flex shrink-0 items-end gap-2 border-t border-line p-2.5"
         onSubmit={(e) => {
@@ -97,11 +103,13 @@ export function MessagesApp({ name, email, blurb, photo, sent, onSent, onBack }:
         <textarea
           data-autofocus
           aria-label="Message"
+          aria-describedby={tooLong ? "phone-too-long" : undefined}
           rows={2}
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.shiftKey) {
+            // isComposing: Enter that confirms an IME word (Japanese, Chinese, Korean) must not send.
+            if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
               e.preventDefault();
               send();
             }
@@ -112,7 +120,7 @@ export function MessagesApp({ name, email, blurb, photo, sent, onSent, onBack }:
         <button
           type="submit"
           aria-label="Send"
-          disabled={!draft.trim()}
+          disabled={!draft.trim() || tooLong}
           className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary text-primary-ink disabled:opacity-40"
         >
           <PaperPlaneIcon aria-hidden="true" />

@@ -11,6 +11,7 @@ import { SanityImage } from "@/components/ui/SanityImage";
 import { RoomIcon } from "@/components/view/RoomIcons";
 import { categoryLabel, hasImageAsset, hireMeHref, type PortfolioData } from "@/lib/portfolio";
 import { ROOM_LABELS, type RoomId } from "@/lib/room";
+import { socialName } from "@/lib/phone";
 import type { PortableTextBlock } from "@portabletext/react";
 
 interface StandardViewProps {
@@ -30,14 +31,6 @@ const CATEGORY_VARIANT: Record<string, "default" | "language" | "tool"> = {
   language: "language",
   tool: "tool",
   cloud: "default",
-};
-
-const SOCIAL_NAMES: Record<string, string> = {
-  linkedin: "LinkedIn",
-  github: "GitHub",
-  x: "X",
-  instagram: "Instagram",
-  facebook: "Facebook",
 };
 
 /** First paragraph without Japanese text (the English teaser), else the first. */
@@ -287,7 +280,7 @@ export function StandardView({ portfolio, onToggleHUD, onOpen, resumeHref }: Sta
                 rel="noopener noreferrer"
                 className="inline-flex h-11 items-center rounded-sm px-4 text-sm font-medium text-text-secondary transition-colors hover:text-text-primary"
               >
-                {SOCIAL_NAMES[s.platform] ?? s.platform}
+                {socialName(s.platform)}
               </a>
             ))}
           </div>

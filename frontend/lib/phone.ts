@@ -13,10 +13,17 @@ export const GREETING_FALLBACK = "Hi! Got a project in mind? Let's talk.";
 export const BUZZ_EVERY_MS = 25000;
 export const BUZZ_FOR_MS = 600;
 
-/** Where the screen overlay sits: centered, portrait. Narrow enough that it never reaches the HUD bar or nav column. */
+/**
+ * Where the screen overlay sits: centered, portrait, filling PHONE_FILL of the limiting axis (as fitDistance frames
+ * the 3D phone). Narrow enough that it never reaches the HUD bar or nav column.
+ */
 export function phoneRect(vw: number, vh: number): Rect {
-  const height = vh * PHONE_FILL;
-  const width = height * PHONE_ASPECT;
+  let height = vh * PHONE_FILL;
+  let width = height * PHONE_ASPECT;
+  if (width > vw * PHONE_FILL) {
+    width = vw * PHONE_FILL;
+    height = width / PHONE_ASPECT;
+  }
   return { left: (vw - width) / 2, top: (vh - height) / 2, width, height };
 }
 
@@ -49,6 +56,19 @@ export function greeting(blurb?: string): string {
 
 export function mailtoHref(email: string, message: string): string {
   return `mailto:${email}?subject=${encodeURIComponent(MAIL_SUBJECT)}&body=${encodeURIComponent(message)}`;
+}
+
+/** Mail clients (Outlook, Windows ShellExecute) cut mailto links at about 2k characters. */
+export const MAILTO_MAX = 2000;
+
+export function mailtoFits(email: string, message: string): boolean {
+  return mailtoHref(email, message).length <= MAILTO_MAX;
+}
+
+const SOCIAL_NAMES: Record<string, string> = { linkedin: "LinkedIn", github: "GitHub", x: "X", instagram: "Instagram", facebook: "Facebook" };
+
+export function socialName(platform: string): string {
+  return SOCIAL_NAMES[platform.toLowerCase()] ?? platform.charAt(0).toUpperCase() + platform.slice(1);
 }
 
 export function shouldBuzz(s: { focus: RoomId | null; contactActive: boolean; reducedMotion: boolean; openedOnce: boolean }): boolean {

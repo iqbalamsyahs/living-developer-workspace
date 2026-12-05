@@ -7,7 +7,7 @@ import {
   LinkedInLogoIcon,
   TwitterLogoIcon,
 } from "@radix-ui/react-icons";
-import type { PhoneApp } from "@/lib/phone";
+import { socialName, type PhoneApp } from "@/lib/phone";
 
 type Icon = typeof ChatBubbleIcon;
 
@@ -28,7 +28,7 @@ function appIcon(app: PhoneApp): { icon: Icon; tile: string } {
 export function appLabel(app: PhoneApp): string {
   if (app.kind === "messages") return "Messages";
   if (app.kind === "mail") return "Mail";
-  return app.platform === "linkedin" ? "LinkedIn" : app.platform.charAt(0).toUpperCase() + app.platform.slice(1);
+  return socialName(app.platform);
 }
 
 /** Rounded app tile with its glyph, in palette colors. */

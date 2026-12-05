@@ -203,6 +203,8 @@ function PhoneRig({ boxes, kit, lit, focus, reducedMotion, buzz, onArrive }: Pho
         );
         g.quaternion.slerp(target.quaternion, 1 - Math.exp(-DAMP_LAMBDA * delta));
       }
+      // Picked up mid-buzz: drop the buzz glow, the buzz branch below will not run until it is back on the desk.
+      if (buzzing) setBuzzing(false);
       if (g.position.distanceTo(target.position) < ARRIVE_EPS && g.quaternion.angleTo(target.quaternion) < 0.01) {
         g.position.copy(target.position);
         g.quaternion.copy(target.quaternion);

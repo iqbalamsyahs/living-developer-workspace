@@ -30,6 +30,11 @@ test("each object turns on only with its own content, in nav order", () => {
   assert.deepEqual(activeRoomIds(buildPortfolio({ profile: { _id: "profile", contact: { email: "" } } })), []);
 });
 
+test("contact stays inert when no social has a url (the phone would open to an empty home)", () => {
+  const p = buildPortfolio({ profile: { _id: "profile", contact: { email: "", socials: [{ platform: "x", url: "" }] } } });
+  assert.deepEqual(activeRoomIds(p), []);
+});
+
 test("clampTarget keeps the orbit target inside the room", () => {
   assert.deepEqual(clampTarget([-5, -5, 99]), [1, 0.5, 5]);
   assert.deepEqual(clampTarget([3, 1.5, 3]), [3, 1.5, 3]);

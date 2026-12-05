@@ -5,11 +5,15 @@ import {
   GREETING_FALLBACK,
   greeting,
   heldPhonePosition,
+  MAILTO_MAX,
+  mailtoFits,
   mailtoHref,
   PHONE_ASPECT,
+  PHONE_FILL,
   phoneApps,
   phoneRect,
   shouldBuzz,
+  socialName,
 } from "./phone.ts";
 
 test("phoneRect is a centered portrait rect at 80% of the viewport height", () => {
@@ -76,4 +80,28 @@ test("shouldBuzz only in overview, with contact, without reduced motion, before 
 test("phoneApps survives a social with no platform from the CMS", () => {
   const apps = phoneApps({ email: "", socials: [{ platform: null as unknown as string, url: "https://a" }] });
   assert.deepEqual(apps, [{ kind: "social", platform: "link", url: "https://a" }]);
+});
+
+test("phoneRect is width-limited on viewports narrower than the phone screen", () => {
+  const r = phoneRect(400, 1000);
+  assert.ok(Math.abs(r.width - 400 * PHONE_FILL) < 1e-9);
+  assert.ok(Math.abs(r.height - r.width / PHONE_ASPECT) < 1e-9);
+  assert.ok(Math.abs(r.top - (1000 - r.height) / 2) < 1e-9);
+  assert.ok(Math.abs(r.left - 40) < 1e-9);
+});
+
+test("mailtoFits rejects messages whose encoded link passes the mail-client limit", () => {
+  assert.equal(mailtoFits("a@b.co", "hello"), true);
+  assert.equal(mailtoFits("a@b.co", "🙂".repeat(200)), false);
+  const room = MAILTO_MAX - mailtoHref("a@b.co", "").length;
+  assert.equal(mailtoFits("a@b.co", "a".repeat(room)), true);
+  assert.equal(mailtoFits("a@b.co", "a".repeat(room + 1)), false);
+});
+
+test("socialName uses brand spelling, else capitalizes", () => {
+  assert.equal(socialName("github"), "GitHub");
+  assert.equal(socialName("linkedin"), "LinkedIn");
+  assert.equal(socialName("x"), "X");
+  assert.equal(socialName("mastodon"), "Mastodon");
+  assert.equal(socialName("link"), "Link");
 });

@@ -1,4 +1,5 @@
 import type { PortfolioData } from "./portfolio";
+import { phoneApps } from "./phone.ts";
 
 export type Vec3 = [number, number, number];
 
@@ -298,7 +299,7 @@ export function activeRoomIds(p: PortfolioData): RoomId[] {
     stack: !!stack.stack?.length || !!stack.services?.length,
     experience: !!about.experiences?.length,
     journal: p.journalEntries.length > 0,
-    contact: !!contact?.email || !!contact?.socials?.length,
+    contact: phoneApps(contact).length > 0,
   };
   return ROOM_ORDER.filter((id) => active[id]);
 }
