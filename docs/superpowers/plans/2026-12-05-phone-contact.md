@@ -58,7 +58,7 @@
   - `shouldBuzz(s: { focus: RoomId | null; contactActive: boolean; reducedMotion: boolean; openedOnce: boolean }): boolean` — true only when `focus === null && contactActive && !reducedMotion && !openedOnce`.
   - `BUZZ_EVERY_MS = 25000`, `BUZZ_FOR_MS = 600`.
 
-- [ ] **Step 1: Write failing tests** in `lib/phone.test.ts`:
+- [x] **Step 1: Write failing tests** in `lib/phone.test.ts`:
   - `phoneRect(1440, 900)` → `height 720`, `width 720·PHONE_ASPECT`, `top 90`, `left (1440 − width)/2`.
   - `heldPhonePosition({ position: [0,0,10], target: [0,0,0] }, 2)` → `[0, 0, 8]`; for a diagonal pose the distance from `pose.position` equals `d` (within 1e-9).
   - `phoneApps(undefined)` → `[]`; `phoneApps({ email: "", socials: [{ platform: "linkedin", url: "https://l" }] })` → `[{ kind: "social", platform: "linkedin", url: "https://l" }]`; with email `"a@b.co"` and linkedin + instagram → kinds `["messages","mail","social","social"]`; a social with `url: ""` is dropped.
@@ -67,10 +67,10 @@
   - `mailtoHref("a@b.co", "Hi & bye?\n#1 🙂")` starts with `mailto:a@b.co?subject=Hello%20from%20your%20portfolio&body=` and `decodeURIComponent` of the body part equals the input.
   - `shouldBuzz`: true for `{ focus: null, contactActive: true, reducedMotion: false, openedOnce: false }`; false when any one of `focus: "about"`, `contactActive: false`, `reducedMotion: true`, `openedOnce: true`.
   - In `room.test.ts`: `fitDistance(0.15, 0.29, 35, 16/9, 0.8)` equals `0.145 / (Math.tan(17.5°)·0.8)`.
-- [ ] **Step 2: Run** `node --test lib/phone.test.ts lib/room.test.ts` → FAIL (module/exports missing).
-- [ ] **Step 3: Implement** `lib/phone.ts` and the `lib/room.ts` exports above.
-- [ ] **Step 4: Run** `node --test lib/*.test.ts` → all pass.
-- [ ] **Step 5: Commit** `feat(phone): phone layout math and contact app rules`.
+- [x] **Step 2: Run** `node --test lib/phone.test.ts lib/room.test.ts` → FAIL (module/exports missing).
+- [x] **Step 3: Implement** `lib/phone.ts` and the `lib/room.ts` exports above.
+- [x] **Step 4: Run** `node --test lib/*.test.ts` → all pass.
+- [x] **Step 5: Commit** `feat(phone): phone layout math and contact app rules`.
 
 ---
 
@@ -84,12 +84,12 @@
 - Consumes: `PHONE_BODY`, `PHONE_SCREEN`, `fitDistance`, `CAMERA_FOV`, `OBJECTS` (`lib/room.ts`); `PHONE_FILL`, `PHONE_ASPECT`, `heldPhonePosition`, `shouldBuzz`, `BUZZ_EVERY_MS`, `BUZZ_FOR_MS` (`lib/phone.ts`).
 - Produces: `DesktopSceneProps.onArrive` keeps its signature; for `focus === "contact"` it fires only after the camera **and** the phone have arrived. New prop `contactOpenedOnce?: boolean` (stops vibration).
 
-- [ ] **Step 1: `PhoneRig`.** Render the contact object through a rig instead of plain `Boxes`: an outer group at `PHONE_BODY.position` with an inner group offset by `−PHONE_BODY.position`, so animating the outer group's position/quaternion moves the whole phone. Keep the `RoomObject` click/hover handlers and label behavior. Phone meshes do not cast shadows (add a `castShadow?: boolean` prop to `Boxes`, default unchanged) so no ghost shadow stays on the desk.
-- [ ] **Step 2: Held transform.** When `focus === "contact"`, target position (phone body center) = `heldPhonePosition(OBJECTS.contact.camera, d + (PHONE_SCREEN.position[1] − PHONE_BODY.position[1]))` where `d = fitDistance(PHONE_ASPECT·h, h, CAMERA_FOV, aspect, PHONE_FILL)` with `h = 0.29` (screen long side) and `aspect` from `useThree` size, so the screen plane (in front of the body center by that offset) sits at distance `d`. Target orientation: face the camera's final pose (screen normal toward the camera, long side vertical): build it with an `Object3D` at the target position calling `lookAt(pose.position)`, then rotate so the phone's local `+y` (screen normal) maps to the look direction back to the camera. Otherwise the target is the desk transform (identity on the outer group). Damp position and slerp quaternion with the same `DAMP_LAMBDA`/arrival epsilon as `CameraRig`; reduced motion copies at once. Re-target when `aspect` changes.
-- [ ] **Step 3: Arrival gate.** In `DesktopScene`, wrap `onArrive`: for `"contact"` call it once both `CameraRig` and `PhoneRig` reported arrival for the current focus; other ids pass through as today. Call `invalidate()` while the phone is moving (the canvas may be on `frameloop="demand"`).
-- [ ] **Step 4: Vibration.** While `shouldBuzz({ focus, contactActive: active.includes("contact"), reducedMotion, openedOnce: contactOpenedOnce })`, every `BUZZ_EVERY_MS` jitter the outer group's rotation (small, fast sine on z/x, < 3°) for `BUZZ_FOR_MS` and pass `hovered` to the phone's `Boxes` during the buzz so the screen glows brighter. Return exactly to the desk transform after each buzz.
-- [ ] **Step 5: Check.** `pnpm exec tsc --noEmit; pnpm lint; node --test lib/*.test.ts` → clean. Then with `pnpm dev` running (port from its output): `node scripts/e2e/shoot.mjs ../.shots/phone2 --url http://localhost:<port>/ wait:4000 "eval:document.querySelector('[data-room=contact]').click()" wait:3000 held:shot` and view it: phone upright, centered, screen facing the camera, roughly 80% of viewport height, room visible behind. Also a `buzz:shot` after `wait:26000` in overview (screen brighter, phone tilted) and one `--reduced-motion` run.
-- [ ] **Step 6: Commit** `feat(scene): phone lifts to the camera and buzzes on the desk`.
+- [x] **Step 1: `PhoneRig`.** Render the contact object through a rig instead of plain `Boxes`: an outer group at `PHONE_BODY.position` with an inner group offset by `−PHONE_BODY.position`, so animating the outer group's position/quaternion moves the whole phone. Keep the `RoomObject` click/hover handlers and label behavior. Phone meshes do not cast shadows (add a `castShadow?: boolean` prop to `Boxes`, default unchanged) so no ghost shadow stays on the desk.
+- [x] **Step 2: Held transform.** When `focus === "contact"`, target position (phone body center) = `heldPhonePosition(OBJECTS.contact.camera, d + (PHONE_SCREEN.position[1] − PHONE_BODY.position[1]))` where `d = fitDistance(PHONE_ASPECT·h, h, CAMERA_FOV, aspect, PHONE_FILL)` with `h = 0.29` (screen long side) and `aspect` from `useThree` size, so the screen plane (in front of the body center by that offset) sits at distance `d`. Target orientation: face the camera's final pose (screen normal toward the camera, long side vertical): build it with an `Object3D` at the target position calling `lookAt(pose.position)`, then rotate so the phone's local `+y` (screen normal) maps to the look direction back to the camera. Otherwise the target is the desk transform (identity on the outer group). Damp position and slerp quaternion with the same `DAMP_LAMBDA`/arrival epsilon as `CameraRig`; reduced motion copies at once. Re-target when `aspect` changes.
+- [x] **Step 3: Arrival gate.** In `DesktopScene`, wrap `onArrive`: for `"contact"` call it once both `CameraRig` and `PhoneRig` reported arrival for the current focus; other ids pass through as today. Call `invalidate()` while the phone is moving (the canvas may be on `frameloop="demand"`).
+- [x] **Step 4: Vibration.** While `shouldBuzz({ focus, contactActive: active.includes("contact"), reducedMotion, openedOnce: contactOpenedOnce })`, every `BUZZ_EVERY_MS` jitter the outer group's rotation (small, fast sine on z/x, < 3°) for `BUZZ_FOR_MS` and pass `hovered` to the phone's `Boxes` during the buzz so the screen glows brighter. Return exactly to the desk transform after each buzz.
+- [x] **Step 5: Check.** `pnpm exec tsc --noEmit; pnpm lint; node --test lib/*.test.ts` → clean. Then with `pnpm dev` running (port from its output): `node scripts/e2e/shoot.mjs ../.shots/phone2 --url http://localhost:<port>/ wait:4000 "eval:document.querySelector('[data-room=contact]').click()" wait:3000 held:shot` and view it: phone upright, centered, screen facing the camera, roughly 80% of viewport height, room visible behind. Also a `buzz:shot` after `wait:26000` in overview (screen brighter, phone tilted) and one `--reduced-motion` run.
+- [x] **Step 6: Commit** `feat(scene): phone lifts to the camera and buzzes on the desk`.
 
 ---
 
@@ -109,14 +109,14 @@
   - `useCopy(): { copied: boolean; copy: (text: string) => Promise<void> }` — `copied` true for 2 s after a successful copy; clipboard failure leaves it false.
   - `PhoneScreen({ name, contact, availability, photo, onExit }: { name: string; contact?: Contact; availability?: Availability; photo?: RawImage; onExit: () => void })`.
 
-- [ ] **Step 1: `useCopy`** and switch `ContactModalContent` to it (same behavior as today).
-- [ ] **Step 2: `PhoneScreen` shell.** `position: fixed` at `phoneRect(innerWidth, innerHeight)`, re-fit on `resize`; `z-20`; `role="region" aria-label="Phone" tabIndex={-1}`; rounded phone frame, status bar with the time, home-indicator button (`aria-label="Home"`) → `home`. View state `PhoneView` starting at `lock`. Esc on window: `escapeAction(view)` → set `home` or run exit. Exit plays `phone-off` (≈220 ms) and calls `onExit` on `animationend`; reduced motion calls `onExit` at once (same pattern as `MonitorDesktop`). `phone-on` boot < 1 s. On mount focus the lock screen's primary control; on view change focus the new view's first control.
-- [ ] **Step 3: Lock view.** Large time from `useLocalTime(availability?.timezone || "Asia/Jakarta")` (HH:mm) with `zoneLabel`; `availability.statusText` (fallback `Available for work`) only when `availability?.isAvailable`. When `phoneApps` contains messages: a notification button `New message from {name}` + one-line clamp of `greeting(contact?.blurb)` → `messages`. An `Unlock` button → `home`.
-- [ ] **Step 4: Home view.** Grid of `phoneApps(contact)`: messages → `messages`, mail → `mail`, social → `<a target="_blank" rel="noopener noreferrer">` with the platform name as label (capitalized) and its icon (generic link icon for unknown platforms).
-- [ ] **Step 5: `MessagesApp`.** Header with back (`aria-label="Back"` → `home`), name, optional photo (`SanityImage`). Incoming bubble = `greeting(contact.blurb)`. Textarea (`aria-label="Message"`) + Send (`aria-label="Send"`, disabled while trimmed text is empty). Send: append the text as an outgoing bubble, clear the draft, `window.location.href = mailtoHref(email, text)`, then show `Opening your mail app…` and the `No mail app?` row with `Copy message` (copies the last sent text) and `Copy email`, each showing `Copied` via `useCopy`, plus an `aria-live="polite"` region. Bubbles live in component state (kept while switching views in one open, reset on remount).
-- [ ] **Step 6: `MailApp`.** Back button, email as selectable text, `Copy` (→ `Copied`), `Open in mail app` link `mailto:{email}`, `aria-live` region.
-- [ ] **Step 7: Run** `pnpm exec tsc --noEmit; pnpm lint` → clean.
-- [ ] **Step 8: Commit** `feat(phone): lock screen, home, Messages and Mail overlay`.
+- [x] **Step 1: `useCopy`** and switch `ContactModalContent` to it (same behavior as today).
+- [x] **Step 2: `PhoneScreen` shell.** `position: fixed` at `phoneRect(innerWidth, innerHeight)`, re-fit on `resize`; `z-20`; `role="region" aria-label="Phone" tabIndex={-1}`; rounded phone frame, status bar with the time, home-indicator button (`aria-label="Home"`) → `home`. View state `PhoneView` starting at `lock`. Esc on window: `escapeAction(view)` → set `home` or run exit. Exit plays `phone-off` (≈220 ms) and calls `onExit` on `animationend`; reduced motion calls `onExit` at once (same pattern as `MonitorDesktop`). `phone-on` boot < 1 s. On mount focus the lock screen's primary control; on view change focus the new view's first control.
+- [x] **Step 3: Lock view.** Large time from `useLocalTime(availability?.timezone || "Asia/Jakarta")` (HH:mm) with `zoneLabel`; `availability.statusText` (fallback `Available for work`) only when `availability?.isAvailable`. When `phoneApps` contains messages: a notification button `New message from {name}` + one-line clamp of `greeting(contact?.blurb)` → `messages`. An `Unlock` button → `home`.
+- [x] **Step 4: Home view.** Grid of `phoneApps(contact)`: messages → `messages`, mail → `mail`, social → `<a target="_blank" rel="noopener noreferrer">` with the platform name as label (capitalized) and its icon (generic link icon for unknown platforms).
+- [x] **Step 5: `MessagesApp`.** Header with back (`aria-label="Back"` → `home`), name, optional photo (`SanityImage`). Incoming bubble = `greeting(contact.blurb)`. Textarea (`aria-label="Message"`) + Send (`aria-label="Send"`, disabled while trimmed text is empty). Send: append the text as an outgoing bubble, clear the draft, `window.location.href = mailtoHref(email, text)`, then show `Opening your mail app…` and the `No mail app?` row with `Copy message` (copies the last sent text) and `Copy email`, each showing `Copied` via `useCopy`, plus an `aria-live="polite"` region. Bubbles live in component state (kept while switching views in one open, reset on remount).
+- [x] **Step 6: `MailApp`.** Back button, email as selectable text, `Copy` (→ `Copied`), `Open in mail app` link `mailto:{email}`, `aria-live` region.
+- [x] **Step 7: Run** `pnpm exec tsc --noEmit; pnpm lint` → clean.
+- [x] **Step 8: Commit** `feat(phone): lock screen, home, Messages and Mail overlay`.
 
 ---
 
@@ -129,9 +129,9 @@
 **Interfaces:**
 - Consumes: `PhoneScreen` (Task 3), `DesktopScene` `onArrive` gate and `contactOpenedOnce` (Task 2).
 
-- [ ] **Step 1: Implement.** `onPhone = focus === "contact"`, `phoneOpen = onPhone && arrived === "contact"`. Render no `RoomPanel`/`IntroCard` while `onPhone`; render `PhoneScreen` only when `phoneOpen` (and `showHUD`), `onExit = closePanel`. `HomeClient`'s Esc handler is skipped while `desktopOpen || phoneOpen` (during the flight it still cancels). `paused={desktopOpen || phoneOpen}`. `contactOpenedOnce` state set true the first time `focus` becomes `"contact"`. HUD `panelOpen={focus != null && !onMonitor && !onPhone}`.
-- [ ] **Step 2: Run** `pnpm exec tsc --noEmit; pnpm lint; node --test lib/*.test.ts; pnpm build` → all pass.
-- [ ] **Step 3: e2e checks** with `pnpm dev` (port from its output), each via `scripts/e2e/shoot.mjs` `eval` + `shot`, viewing the PNGs:
+- [x] **Step 1: Implement.** `onPhone = focus === "contact"`, `phoneOpen = onPhone && arrived === "contact"`. Render no `RoomPanel`/`IntroCard` while `onPhone`; render `PhoneScreen` only when `phoneOpen` (and `showHUD`), `onExit = closePanel`. `HomeClient`'s Esc handler is skipped while `desktopOpen || phoneOpen` (during the flight it still cancels). `paused={desktopOpen || phoneOpen}`. `contactOpenedOnce` state set true the first time `focus` becomes `"contact"`. HUD `panelOpen={focus != null && !onMonitor && !onPhone}`.
+- [x] **Step 2: Run** `pnpm exec tsc --noEmit; pnpm lint; node --test lib/*.test.ts; pnpm build` → all pass.
+- [x] **Step 3: e2e checks** with `pnpm dev` (port from its output), each via `scripts/e2e/shoot.mjs` `eval` + `shot`, viewing the PNGs:
   1. Nav Contact → `wait:3500` → overlay present, focus on the notification; `shot` shows the screen exactly over the held phone.
   2. Notification → Messages; type via `eval` (set textarea value + `input` event), Send → outgoing bubble, `No mail app?` row visible; `Copy email` → `Copied`.
   3. `key:Escape` → home; `key:Escape` → overlay gone after ≈300 ms, focus on `[data-room=contact]`, phone back on the desk in a `shot`.
@@ -140,7 +140,7 @@
   6. `--reduced-motion`: open → overlay without animation; overview `wait:30000` → no buzz. Normal run: buzz visible in overview, none after the phone was opened once (Review Focus 5).
   7. Esc right after clicking Contact (mid-flight) → no overlay, camera back to overview.
   8. With the phone open, force `WEBGL_lose_context` → Standard View + status message, no `[aria-label=Phone]`.
-- [ ] **Step 4: Commit** `feat: phone opens the contact screen; drop the contact side panel`.
+- [x] **Step 4: Commit** `feat: phone opens the contact screen; drop the contact side panel`.
 
 ---
 
@@ -150,6 +150,6 @@
 - Modify: `frontend/lib/desktop.ts`, `frontend/lib/desktop.test.ts` (if a label is asserted)
 - Modify: `frontend/components/desktop/MonitorDesktop.tsx`, `ProjectsApp.tsx`, `ProjectWindow.tsx`
 
-- [ ] **Step 1: Replace strings.** `"Proyek"` → `"Projects"` (region label and top-bar fallback), `ALL_LABEL "Semua"` → `"All"`, `CONTEXT_LABELS.office "Kantor"` → `"Office"`, `"Kembali ke kamar"` → `"Back to room"`, `"Tutup"` → `"Close"`, `"Kategori proyek"` → `"Project categories"`, `"Belum ada proyek di kategori ini."` → `"No projects in this category yet."`. Update doc comments that quote them.
-- [ ] **Step 2: Verify** `git grep -nE "Proyek|Semua|Kantor|Kembali|Tutup|Kategori|Belum ada" -- app components lib` → no output; `node --test lib/*.test.ts; pnpm exec tsc --noEmit; pnpm lint` → clean.
-- [ ] **Step 3: Commit** `chore(desktop): English copy to match the rest of the site`.
+- [x] **Step 1: Replace strings.** `"Proyek"` → `"Projects"` (region label and top-bar fallback), `ALL_LABEL "Semua"` → `"All"`, `CONTEXT_LABELS.office "Kantor"` → `"Office"`, `"Kembali ke kamar"` → `"Back to room"`, `"Tutup"` → `"Close"`, `"Kategori proyek"` → `"Project categories"`, `"Belum ada proyek di kategori ini."` → `"No projects in this category yet."`. Update doc comments that quote them.
+- [x] **Step 2: Verify** `git grep -nE "Proyek|Semua|Kantor|Kembali|Tutup|Kategori|Belum ada" -- app components lib` → no output; `node --test lib/*.test.ts; pnpm exec tsc --noEmit; pnpm lint` → clean.
+- [x] **Step 3: Commit** `chore(desktop): English copy to match the rest of the site`.
