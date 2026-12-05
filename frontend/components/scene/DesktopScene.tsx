@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, type ElementRef } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ElementRef } from "react";
 import { Canvas, useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import { ContactShadows, Environment, Html, Lightformer, OrbitControls } from "@react-three/drei";
 import {
@@ -433,7 +433,8 @@ export function DesktopScene({
   // The phone screen may only turn on once both the camera and the lifted phone have arrived.
   const cameraAt = useRef<RoomId | null | undefined>(undefined);
   const phoneHeld = useRef(false);
-  useEffect(() => {
+  // Layout effect: under reduced motion both arrive on the very next frame, which a passive effect could run after.
+  useLayoutEffect(() => {
     cameraAt.current = undefined;
     phoneHeld.current = false;
   }, [focus]);

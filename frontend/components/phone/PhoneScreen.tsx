@@ -72,7 +72,7 @@ export function PhoneScreen({ name, contact, availability, photo, onExit }: Phon
       onAnimationEnd={(e) => {
         if (e.animationName === "phone-off") onExit();
       }}
-      className={`${leaving ? "phone-off pointer-events-none" : "phone-on"} fixed z-20 flex flex-col overflow-hidden rounded-[1.75rem] bg-background text-text-primary outline-none`}
+      className={`${leaving ? "phone-off pointer-events-none" : "phone-on"} fixed z-20 flex flex-col overflow-hidden bg-background text-text-primary outline-none`}
       style={{ left: rect.left, top: rect.top, width: rect.width, height: rect.height }}
     >
       <div className="flex shrink-0 items-center justify-between px-5 pt-2.5 pb-1 font-mono text-[11px] text-text-secondary">

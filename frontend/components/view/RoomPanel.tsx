@@ -3,7 +3,6 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { AboutModalContent } from "@/components/modal/AboutModalContent";
 import { StackModalContent } from "@/components/modal/StackModalContent";
-import { ContactModalContent } from "@/components/modal/ContactModalContent";
 import { ModalHeader } from "@/components/ui/ModalHeader";
 import { ExperienceTimeline } from "@/components/ExperienceTimeline";
 import { ROOM_LABELS, type RoomId } from "@/lib/room";
@@ -17,7 +16,7 @@ interface RoomPanelProps {
   onOpenItem: (itemId: string) => void;
 }
 
-/** Right-hand content panel for the focused room object. The monitor (showcase) opens MonitorDesktop instead. */
+/** Right-hand content panel for the focused room object. The monitor opens MonitorDesktop and the phone PhoneScreen instead. */
 export function RoomPanel({ id, portfolio, onClose, onOpenItem }: RoomPanelProps) {
   const ref = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -70,9 +69,6 @@ export function RoomPanel({ id, portfolio, onClose, onOpenItem }: RoomPanelProps
           </ul>
         </>
       );
-      break;
-    case "contact":
-      body = <ContactModalContent content={items.contact} onClose={onClose} />;
       break;
   }
 

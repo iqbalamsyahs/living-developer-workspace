@@ -12,6 +12,7 @@ import { ProjectModalContent } from "@/components/modal/ProjectModalContent";
 import dynamic from "next/dynamic";
 import { SceneBoundary } from "@/components/scene/SceneBoundary";
 import { MonitorDesktop } from "@/components/desktop/MonitorDesktop";
+import { PhoneScreen } from "@/components/phone/PhoneScreen";
 import { hireMeHref, resumeHref, type ContentItem, type PortfolioData } from "@/lib/portfolio";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { useWebGL } from "@/hooks/useWebGL";
@@ -67,6 +68,11 @@ export function HomeClient({ portfolio }: HomeClientProps) {
   }
   const onMonitor = focus === "showcase";
   const desktopOpen = onMonitor && arrived === "showcase";
+  const onPhone = focus === "contact";
+  const phoneOpen = onPhone && arrived === "contact";
+  // The phone stops buzzing on the desk once it has been picked up.
+  const [contactOpenedOnce, setContactOpenedOnce] = useState(false);
+  if (onPhone && !contactOpenedOnce) setContactOpenedOnce(true);
   const active = useMemo(() => activeRoomIds(portfolio), [portfolio]);
   const nav = useMemo(() => active.map((id) => ({ id, label: ROOM_LABELS[id] })), [active]);
   const reducedMotion = useReducedMotion();
@@ -93,14 +99,14 @@ export function HomeClient({ portfolio }: HomeClientProps) {
     if (focus) requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-room="${focus}"]`)?.focus());
   }, [focus]);
   useEffect(() => {
-    // The monitor desktop owns Esc once open (top window first, then exit); during the flight Esc cancels here.
-    if (focus == null || desktopOpen || activeModal != null) return;
+    // The monitor desktop and the phone own Esc once open; during the flight Esc cancels here.
+    if (focus == null || desktopOpen || phoneOpen || activeModal != null) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") closePanel();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [focus, desktopOpen, activeModal, closePanel]);
+  }, [focus, desktopOpen, phoneOpen, activeModal, closePanel]);
   const resume = resumeHref({ resumeFileUrl: portfolio.profile.resumeFileUrl });
 
   const activeContent = activeModal ? portfolio.items[activeModal] : undefined;
@@ -135,13 +141,14 @@ export function HomeClient({ portfolio }: HomeClientProps) {
             onContextLost={handleSceneFailure}
             reducedMotion={reducedMotion}
             onArrive={setArrived}
-            paused={desktopOpen}
+            paused={desktopOpen || phoneOpen}
+            contactOpenedOnce={contactOpenedOnce}
           />
           </SceneBoundary>
           <HUD
             brand={portfolio.siteConfig.brand}
             nav={nav}
-            panelOpen={focus != null && !onMonitor}
+            panelOpen={focus != null && !onMonitor && !onPhone}
             openId={focus}
             onToggleStandard={toggleView}
             onOpen={setFocus}
@@ -161,6 +168,16 @@ export function HomeClient({ portfolio }: HomeClientProps) {
           ) : onMonitor ? (
             desktopOpen && (
               <MonitorDesktop projects={portfolio.projects} brand={portfolio.siteConfig.brand} onExit={closePanel} />
+            )
+          ) : onPhone ? (
+            phoneOpen && (
+              <PhoneScreen
+                name={portfolio.profile.name}
+                contact={portfolio.profile.contact}
+                availability={portfolio.profile.availability}
+                photo={portfolio.profile.photo}
+                onExit={closePanel}
+              />
             )
           ) : (
             <RoomPanel id={focus} portfolio={portfolio} onClose={closePanel} onOpenItem={setActiveModal} />
