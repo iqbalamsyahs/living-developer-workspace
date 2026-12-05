@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type ElementRef } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ElementRef } from "react";
 import { Canvas, useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import { ContactShadows, Environment, Html, Lightformer, OrbitControls } from "@react-three/drei";
 import {
@@ -8,13 +8,34 @@ import {
   type BufferGeometry,
   CanvasTexture,
   CylinderGeometry,
+  type Group,
   IcosahedronGeometry,
   MathUtils,
+  Matrix4,
+  Quaternion,
   SRGBColorSpace,
   Vector3,
 } from "three";
 import { MONITOR_FILL } from "@/lib/desktop";
-import { CAMERA_FOV, clampTarget, DECOR, MONITOR_SCREEN, OBJECTS, ORBIT_LIMITS, OVERVIEW, screenFacingPose, type Box, type Material, type RoomId, type Shape, type Vec3 } from "@/lib/room";
+import {
+  CAMERA_FOV,
+  clampTarget,
+  DECOR,
+  fitDistance,
+  MONITOR_SCREEN,
+  OBJECTS,
+  ORBIT_LIMITS,
+  OVERVIEW,
+  PHONE_BODY,
+  PHONE_SCREEN,
+  screenFacingPose,
+  type Box,
+  type Material,
+  type RoomId,
+  type Shape,
+  type Vec3,
+} from "@/lib/room";
+import { BUZZ_EVERY_MS, BUZZ_FOR_MS, heldPhonePosition, PHONE_ASPECT, PHONE_FILL, shouldBuzz } from "@/lib/phone";
 
 const DAMP_LAMBDA = 6;
 const ARRIVE_EPS = 0.005;
@@ -33,6 +54,8 @@ interface DesktopSceneProps {
   onArrive?: (focus: RoomId | null) => void;
   /** Render only on demand (e.g. while the monitor desktop covers the view). */
   paused?: boolean;
+  /** The phone was opened once this visit: it stops buzzing on the desk. */
+  contactOpenedOnce?: boolean;
 }
 
 type ControlsImpl = ElementRef<typeof OrbitControls>;
@@ -102,12 +125,12 @@ function createKit(): Kit {
 }
 
 // ponytail: one mesh + material per box (~300 draw calls); merge static DECOR or instance by material if FPS drops on low-end GPUs.
-function Boxes({ boxes, kit, hovered = false }: { boxes: Box[]; kit: Kit; hovered?: boolean }) {
+function Boxes({ boxes, kit, hovered = false, castShadow = true }: { boxes: Box[]; kit: Kit; hovered?: boolean; castShadow?: boolean }) {
   return boxes.map((b, i) => {
     const m = MATERIAL[b.mat ?? "paint"];
     const map = m.texture ? kit.texture[m.texture] : null;
     return (
-      <mesh key={i} geometry={kit.geometry[b.shape ?? "box"]} position={b.position} scale={b.size} castShadow={!b.glow} receiveShadow>
+      <mesh key={i} geometry={kit.geometry[b.shape ?? "box"]} position={b.position} scale={b.size} castShadow={castShadow && !b.glow} receiveShadow>
         <meshStandardMaterial
           color={b.color}
           map={map}
@@ -126,6 +149,92 @@ function Boxes({ boxes, kit, hovered = false }: { boxes: Box[]; kit: Kit; hovere
   });
 }
 
+interface PhoneProps {
+  focus: RoomId | null;
+  reducedMotion: boolean;
+  buzz: boolean;
+  /** Called once each time the phone reaches its target: true = held in front of the camera, false = back on the desk. */
+  onArrive: (held: boolean) => void;
+}
+
+const DESK = { position: new Vector3(...PHONE_BODY.position), quaternion: new Quaternion() };
+const NEG_BODY: Vec3 = [-PHONE_BODY.position[0], -PHONE_BODY.position[1], -PHONE_BODY.position[2]];
+
+/** Held transform: screen centered in the contact pose's view, facing the camera, long side up, sized by PHONE_FILL. */
+function heldPhone(aspect: number) {
+  const h = PHONE_SCREEN.size[2];
+  const d = fitDistance(PHONE_ASPECT * h, h, CAMERA_FOV, aspect, PHONE_FILL);
+  const pose = OBJECTS.contact.camera;
+  const position = new Vector3(...heldPhonePosition(pose, d + PHONE_SCREEN.position[1] - PHONE_BODY.position[1]));
+  // Phone local +y (screen normal) → toward the camera; local −z (top edge) → camera up.
+  const toCam = new Vector3(...pose.position).sub(position).normalize();
+  const up = new Vector3(0, 1, 0).addScaledVector(toCam, -toCam.y).normalize();
+  const z = up.clone().negate();
+  const x = new Vector3().crossVectors(toCam, z);
+  const quaternion = new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(x, toCam, z));
+  return { position, quaternion };
+}
+
+/** The phone, moved as one piece between the desk and the held pose; buzzes on the desk to draw a click. */
+function PhoneRig({ boxes, kit, lit, focus, reducedMotion, buzz, onArrive }: PhoneProps & { boxes: Box[]; kit: Kit; lit: boolean }) {
+  const outer = useRef<Group>(null);
+  const aspect = useThree((s) => s.size.width / s.size.height);
+  const held = focus === "contact";
+  const target = useMemo(() => (held ? heldPhone(aspect) : DESK), [held, aspect]);
+  const arrived = useRef<typeof target | null>(DESK);
+  const [buzzing, setBuzzing] = useState(false);
+  const onArriveRef = useRef(onArrive);
+  useEffect(() => {
+    onArriveRef.current = onArrive;
+  }, [onArrive]);
+
+  useFrame(({ clock, invalidate }, delta) => {
+    const g = outer.current;
+    if (!g) return;
+    if (arrived.current !== target) {
+      if (reducedMotion) {
+        g.position.copy(target.position);
+        g.quaternion.copy(target.quaternion);
+      } else {
+        g.position.set(
+          MathUtils.damp(g.position.x, target.position.x, DAMP_LAMBDA, delta),
+          MathUtils.damp(g.position.y, target.position.y, DAMP_LAMBDA, delta),
+          MathUtils.damp(g.position.z, target.position.z, DAMP_LAMBDA, delta),
+        );
+        g.quaternion.slerp(target.quaternion, 1 - Math.exp(-DAMP_LAMBDA * delta));
+      }
+      if (g.position.distanceTo(target.position) < ARRIVE_EPS && g.quaternion.angleTo(target.quaternion) < 0.01) {
+        g.position.copy(target.position);
+        g.quaternion.copy(target.quaternion);
+        arrived.current = target;
+        onArriveRef.current(target !== DESK);
+      } else {
+        invalidate();
+      }
+      return;
+    }
+
+    // Buzz only while resting on the desk.
+    const phase = (clock.elapsedTime * 1000) % BUZZ_EVERY_MS;
+    const now = buzz && target === DESK && phase > BUZZ_EVERY_MS - BUZZ_FOR_MS;
+    if (now) {
+      const t = clock.elapsedTime;
+      g.rotation.set(Math.sin(t * 90) * 0.035, 0, Math.sin(t * 110) * 0.045);
+    } else if (buzzing) {
+      g.quaternion.copy(DESK.quaternion);
+    }
+    if (now !== buzzing) setBuzzing(now);
+  });
+
+  return (
+    <group ref={outer} position={PHONE_BODY.position}>
+      <group position={NEG_BODY}>
+        <Boxes boxes={boxes} kit={kit} hovered={lit || buzzing} castShadow={false} />
+      </group>
+    </group>
+  );
+}
+
 function RoomObject({
   id,
   label,
@@ -133,10 +242,13 @@ function RoomObject({
   showLabel,
   kit,
   onSelect,
+  phone,
 }: {
   id: RoomId;
   label: string;
   clickable: boolean;
+  /** Only for "contact": lets the phone lift off the desk. */
+  phone?: PhoneProps;
   /** False while a panel is open: the camera is framed on an object and the label would sit over it. */
   showLabel: boolean;
   kit: Kit;
@@ -196,7 +308,7 @@ function RoomObject({
   const lit = clickable && hovered;
   return (
     <group {...handlers}>
-      <Boxes boxes={boxes} kit={kit} hovered={lit} />
+      {phone ? <PhoneRig boxes={boxes} kit={kit} lit={lit} {...phone} /> : <Boxes boxes={boxes} kit={kit} hovered={lit} />}
       {lit && showLabel && (
         <Html position={labelAt} center pointerEvents="none" zIndexRange={[5, 0]}>
           <span className="pointer-events-none whitespace-nowrap rounded-sm border border-line bg-surface/90 px-2 py-1 font-mono text-xs text-text-primary">
@@ -316,7 +428,30 @@ export function DesktopScene({
   reducedMotion = false,
   onArrive,
   paused = false,
+  contactOpenedOnce = false,
 }: DesktopSceneProps) {
+  // The phone screen may only turn on once both the camera and the lifted phone have arrived.
+  const cameraAt = useRef<RoomId | null | undefined>(undefined);
+  const phoneHeld = useRef(false);
+  useEffect(() => {
+    cameraAt.current = undefined;
+    phoneHeld.current = false;
+  }, [focus]);
+  const onCameraArrive = useCallback(
+    (f: RoomId | null) => {
+      cameraAt.current = f;
+      if (f !== "contact" || phoneHeld.current) onArrive?.(f);
+    },
+    [onArrive],
+  );
+  const onPhoneArrive = useCallback(
+    (held: boolean) => {
+      phoneHeld.current = held;
+      if (held && cameraAt.current === "contact") onArrive?.("contact");
+    },
+    [onArrive],
+  );
+
   // R3F force-loses the context ~500ms after unmount; that is not a failure.
   const mountedRef = useRef(true);
   useEffect(() => {
@@ -390,12 +525,22 @@ export function DesktopScene({
             showLabel={focus === null}
             kit={kit}
             onSelect={onSelect}
+            phone={
+              id === "contact"
+                ? {
+                    focus,
+                    reducedMotion,
+                    buzz: shouldBuzz({ focus, contactActive: active.includes("contact"), reducedMotion, openedOnce: contactOpenedOnce }),
+                    onArrive: onPhoneArrive,
+                  }
+                : undefined
+            }
           />
         ))}
 
         <ContactShadows position={[3, 0.002, 3]} opacity={0.6} scale={6} blur={2.2} far={2.5} resolution={512} frames={1} color="#0f0d17" />
 
-        <CameraRig focus={focus} reducedMotion={reducedMotion} onArrive={onArrive} />
+        <CameraRig focus={focus} reducedMotion={reducedMotion} onArrive={onCameraArrive} />
 
         <OrbitControls
           makeDefault
