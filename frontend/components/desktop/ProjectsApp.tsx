@@ -56,13 +56,22 @@ export function ProjectsApp({ projects, onOpen }: ProjectsAppProps) {
               onClick={() => onOpen(p.id)}
               className="group flex w-full flex-col gap-2 rounded-md p-2 text-left transition-colors hover:bg-line/60"
             >
-              <span className="block overflow-hidden rounded-sm border border-line group-hover:border-primary/50">
-                {p.coverImage?.asset?._ref ? (
-                  <SanityImage image={p.coverImage} width={400} alt="" className="block w-full" aspect="16/9" />
-                ) : (
-                  <span aria-hidden="true" className="flex aspect-video items-center justify-center bg-surface font-display text-2xl text-primary">
-                    {initials(p.title)}
-                  </span>
+              {/* Initials sit under the cover: shown while it loads, without one, or when it fails to load. */}
+              <span className="relative block overflow-hidden rounded-sm border border-line group-hover:border-primary/50">
+                <span aria-hidden="true" className="flex aspect-video items-center justify-center bg-surface font-display text-2xl text-primary">
+                  {initials(p.title)}
+                </span>
+                {p.coverImage?.asset?._ref && (
+                  <SanityImage
+                    image={p.coverImage}
+                    width={400}
+                    alt=""
+                    className="absolute inset-0 h-full w-full"
+                    aspect="16/9"
+                    onError={(e) => {
+                      e.currentTarget.style.display = "none";
+                    }}
+                  />
                 )}
               </span>
               <span className="line-clamp-2 text-sm text-text-primary">{p.title}</span>

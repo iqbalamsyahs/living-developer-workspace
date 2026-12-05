@@ -133,7 +133,7 @@ export function HUD({
             <RoomIcon id={item.id} className="h-8 w-8" />
             <span
               aria-hidden="true"
-              className={`pointer-events-none absolute right-full mr-2 whitespace-nowrap rounded-sm border border-line bg-surface px-2 py-1 font-display text-xs text-text-primary transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 ${panelOpen ? "opacity-0" : "opacity-0 xl:opacity-100"}`}
+              className={`pointer-events-none absolute right-full mr-2 whitespace-nowrap rounded-sm border border-line bg-surface px-2 py-1 font-display text-xs text-text-primary transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 ${openId != null ? "opacity-0" : "opacity-0 xl:opacity-100"}`}
             >
               {item.label}
             </span>

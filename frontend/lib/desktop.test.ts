@@ -48,7 +48,7 @@ test("screenRect on a wide viewport is width-limited and centered", () => {
 });
 
 test("screenRect grows past the bezel to a readable minimum on small viewports", () => {
-  assert.deepEqual(screenRect(800, 700), { left: 16, top: 90, width: 768, height: 520 });
+  assert.deepEqual(screenRect(800, 700), { left: 80, top: 90, width: 640, height: 520 });
 });
 
 const area = { width: 1000, height: 600 };

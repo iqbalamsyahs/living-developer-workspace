@@ -31,6 +31,8 @@ interface DesktopSceneProps {
   reducedMotion?: boolean;
   /** Called when a camera flight ends, with the focus it arrived at. */
   onArrive?: (focus: RoomId | null) => void;
+  /** Render only on demand (e.g. while the monitor desktop covers the view). */
+  paused?: boolean;
 }
 
 type ControlsImpl = ElementRef<typeof OrbitControls>;
@@ -244,7 +246,7 @@ function CameraRig({
     reducedRef.current = reducedMotion;
   }, [reducedMotion]);
 
-  useFrame(({ camera, controls: c }, delta) => {
+  useFrame(({ camera, controls: c, invalidate }, delta) => {
     const controls = c as ControlsImpl | null;
     if (!controls) return;
 
@@ -280,6 +282,9 @@ function CameraRig({
       anim.current = null;
       controls.enabled = focus === null;
       onArriveRef.current?.(focus);
+    } else {
+      // Keeps a flight going when the canvas renders on demand.
+      invalidate();
     }
   });
 
@@ -310,6 +315,7 @@ export function DesktopScene({
   onContextLost,
   reducedMotion = false,
   onArrive,
+  paused = false,
 }: DesktopSceneProps) {
   // R3F force-loses the context ~500ms after unmount; that is not a failure.
   const mountedRef = useRef(true);
@@ -335,6 +341,7 @@ export function DesktopScene({
     <div aria-hidden className="fixed inset-0 z-0">
       <Canvas
         dpr={[1, 2]}
+        frameloop={paused ? "demand" : "always"}
         shadows="percentage"
         camera={{ position: OVERVIEW.position, fov: CAMERA_FOV }}
         onPointerMissed={onBackgroundClick}

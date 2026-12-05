@@ -25,6 +25,22 @@ const viewportRect = (): Rect => screenRect(window.innerWidth, window.innerHeigh
 export function MonitorDesktop({ projects, brand, onExit }: MonitorDesktopProps) {
   const [rect, setRect] = useState<Rect>(viewportRect);
   const [state, dispatch] = useReducer(windowsReducer, rect, (r) => initialWindows({ width: r.width, height: r.height - BAR }));
+  const rootRef = useRef<HTMLDivElement>(null);
+  const [leaving, setLeaving] = useState(false);
+
+  // Keyboard users land inside the desktop: first thumbnail, else the region itself.
+  useEffect(() => {
+    const root = rootRef.current;
+    (root?.querySelector<HTMLElement>("[data-project]") ?? root)?.focus({ preventScroll: true });
+  }, []);
+
+  // Dim the screen, then hand back to the room; reduced motion has no animation to wait for.
+  const exit = () => {
+    if (leaving) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) onExit();
+    else setLeaving(true);
+  };
+  const exitRef = useRef(exit);
 
   useEffect(() => {
     const onResize = () => {
@@ -52,6 +68,7 @@ export function MonitorDesktop({ projects, brand, onExit }: MonitorDesktopProps)
   const closeRef = useRef(close);
   useEffect(() => {
     closeRef.current = close;
+    exitRef.current = exit;
   });
 
   const hasWindow = state.windows.length > 0;
@@ -59,20 +76,25 @@ export function MonitorDesktop({ projects, brand, onExit }: MonitorDesktopProps)
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
       if (hasWindow) closeRef.current({ type: "closeTop" });
-      else onExit();
+      else exitRef.current();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [hasWindow, onExit]);
+  }, [hasWindow]);
 
   const byId = new Map(projects.map((p) => [p.id, p]));
   const top = topWindow(state);
 
   return (
     <div
+      ref={rootRef}
       role="region"
       aria-label="Proyek"
-      className="desktop-boot fixed z-20 flex flex-col overflow-hidden rounded-sm border border-line bg-background text-text-primary"
+      tabIndex={-1}
+      onAnimationEnd={(e) => {
+        if (e.animationName === "desktop-leave") onExit();
+      }}
+      className={`${leaving ? "desktop-leave pointer-events-none" : "desktop-boot"} fixed outline-none z-20 flex flex-col overflow-hidden rounded-sm border border-line bg-background text-text-primary`}
       style={{ left: rect.left, top: rect.top, width: rect.width, height: rect.height }}
     >
       <div className="flex shrink-0 items-center justify-between border-b border-line bg-surface/80 px-4" style={{ height: BAR }}>
@@ -80,7 +102,7 @@ export function MonitorDesktop({ projects, brand, onExit }: MonitorDesktopProps)
         <span className="font-mono text-xs text-text-secondary">{top ? byId.get(top.id)?.title : "Proyek"}</span>
         <button
           type="button"
-          onClick={onExit}
+          onClick={exit}
           className="flex items-center gap-1.5 rounded-sm px-2 py-1 text-sm text-text-secondary hover:bg-line hover:text-text-primary"
         >
           <ArrowLeftIcon aria-hidden="true" />

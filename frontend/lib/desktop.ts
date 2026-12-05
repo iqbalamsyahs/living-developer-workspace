@@ -45,7 +45,8 @@ export const SCREEN_ASPECT = 1.16 / 0.62;
 /** Share of the limiting viewport axis the screen fills; the camera pose uses the same value. */
 export const MONITOR_FILL = 0.86;
 export const MIN_DESKTOP = { width: 880, height: 520 };
-export const VIEWPORT_MARGIN = 16;
+/** Room kept around a grown desktop so the HUD top bar and nav column stay uncovered. */
+export const VIEWPORT_MARGIN = 80;
 
 /**
  * Where the desktop overlay sits. The camera faces the screen head-on, so the screen is a centered

@@ -66,6 +66,7 @@ export function HomeClient({ portfolio }: HomeClientProps) {
     setArrived(null);
   }
   const onMonitor = focus === "showcase";
+  const desktopOpen = onMonitor && arrived === "showcase";
   const active = useMemo(() => activeRoomIds(portfolio), [portfolio]);
   const nav = useMemo(() => active.map((id) => ({ id, label: ROOM_LABELS[id] })), [active]);
   const reducedMotion = useReducedMotion();
@@ -92,14 +93,14 @@ export function HomeClient({ portfolio }: HomeClientProps) {
     if (focus) requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-room="${focus}"]`)?.focus());
   }, [focus]);
   useEffect(() => {
-    // The monitor desktop owns Esc (top window first, then exit).
-    if (focus == null || onMonitor || activeModal != null) return;
+    // The monitor desktop owns Esc once open (top window first, then exit); during the flight Esc cancels here.
+    if (focus == null || desktopOpen || activeModal != null) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") closePanel();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [focus, onMonitor, activeModal, closePanel]);
+  }, [focus, desktopOpen, activeModal, closePanel]);
   const resume = resumeHref({ resumeFileUrl: portfolio.profile.resumeFileUrl });
 
   const activeContent = activeModal ? portfolio.items[activeModal] : undefined;
@@ -134,6 +135,7 @@ export function HomeClient({ portfolio }: HomeClientProps) {
             onContextLost={handleSceneFailure}
             reducedMotion={reducedMotion}
             onArrive={setArrived}
+            paused={desktopOpen}
           />
           </SceneBoundary>
           <HUD
@@ -157,7 +159,7 @@ export function HomeClient({ portfolio }: HomeClientProps) {
               hireMeHref={hireMeHref(portfolio.profile.contact)}
             />
           ) : onMonitor ? (
-            arrived === "showcase" && (
+            desktopOpen && (
               <MonitorDesktop projects={portfolio.projects} brand={portfolio.siteConfig.brand} onExit={closePanel} />
             )
           ) : (

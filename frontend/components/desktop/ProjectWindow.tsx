@@ -59,7 +59,9 @@ export function ProjectWindow({ win, area, project, onFocus, onClose, onToggleMa
         onPointerMove={moveDrag}
         onPointerUp={endDrag}
         onPointerCancel={endDrag}
-        onDoubleClick={onToggleMax}
+        onDoubleClick={(e) => {
+          if (!(e.target as HTMLElement).closest("button")) onToggleMax();
+        }}
         className={`flex shrink-0 select-none items-center gap-2 border-b border-line bg-background/60 px-3 py-2 ${win.maximized ? "" : "cursor-grab active:cursor-grabbing"}`}
       >
         <h2 id={titleId} className="min-w-0 flex-1 truncate font-display text-sm text-text-primary">

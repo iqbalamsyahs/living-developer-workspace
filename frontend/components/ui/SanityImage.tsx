@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactEventHandler } from "react";
 import { imageUrl } from "@/lib/sanity/image";
 import type { RawImage } from "@/lib/portfolio";
 
@@ -13,6 +14,7 @@ interface SanityImageProps {
   aspect?: string;
   /** How the image fills the aspect box: crop (default) or letterbox, e.g. for portrait phone shots. */
   fit?: "cover" | "contain";
+  onError?: ReactEventHandler<HTMLImageElement>;
 }
 
 /**
@@ -20,7 +22,7 @@ interface SanityImageProps {
  * on why not next/image). Lazy-loads, fills the parent width, and reserves its
  * aspect-ratio box to avoid layout shift.
  */
-export function SanityImage({ image, width, alt, className, aspect, fit = "cover" }: SanityImageProps) {
+export function SanityImage({ image, width, alt, className, aspect, fit = "cover", onError }: SanityImageProps) {
   const src = imageUrl(image, width);
   const altText = alt ?? image?.alt ?? "";
   if (!src) return null;
@@ -33,6 +35,7 @@ export function SanityImage({ image, width, alt, className, aspect, fit = "cover
       width={width}
       loading="lazy"
       className={className}
+      onError={onError}
       style={aspect ? { aspectRatio: aspect, objectFit: fit } : undefined}
     />
   );
