@@ -18,6 +18,7 @@ import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { useWebGL } from "@/hooks/useWebGL";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { activeRoomIds, ROOM_LABELS, type RoomId } from "@/lib/room";
+import { SCENE_TIMEOUT_MS, shouldLeaveSplash, SPLASH_MIN_MS } from "@/lib/splash";
 
 // ssr:false + dynamic keeps three.js out of the mobile bundle and the server render.
 const DesktopScene = dynamic(
@@ -26,6 +27,9 @@ const DesktopScene = dynamic(
 );
 
 // z-scale: 3D canvas 0 | HUD overlay + room panel 10 | modal dialog top-layer.
+
+// The toggle that was focused unmounts with its view; land on the new view's heading.
+const focusHeading = () => requestAnimationFrame(() => document.querySelector<HTMLElement>("h1")?.focus());
 
 interface HomeClientProps {
   portfolio: PortfolioData;
@@ -45,15 +49,20 @@ export function HomeClient({ portfolio }: HomeClientProps) {
   // Standard->HUD flash. Keep the splash opaque through hydration + the
   // media-query flip, then fade it out. (Splash is 100% opacity over the
   // canvas, so the flip is invisible underneath.)
+  // On desktop it also stays until room.glb is on screen, so nobody sees an empty canvas.
   const [splashLeaving, setSplashLeaving] = useState(false);
   const [splashGone, setSplashGone] = useState(false);
+  const [minElapsed, setMinElapsed] = useState(false);
+  const [sceneReady, setSceneReady] = useState(false);
   useEffect(() => {
     // Mobile keeps the SSR Standard View, so there is no flip to hide: drop the
     // splash at once (CSS already hides it there before hydration).
     const mobile = !window.matchMedia("(min-width: 768px)").matches;
-    const t = setTimeout(() => (mobile ? setSplashGone(true) : setSplashLeaving(true)), mobile ? 0 : 1100);
+    const t = setTimeout(() => (mobile ? setSplashGone(true) : setMinElapsed(true)), mobile ? 0 : SPLASH_MIN_MS);
     return () => clearTimeout(t);
   }, []);
+  const needsScene = isDesktop && !standardOverride && webgl !== false;
+  if (!splashLeaving && shouldLeaveSplash({ minElapsed, needsScene, sceneReady })) setSplashLeaving(true);
 
   const showHUD = isDesktop && !standardOverride && webgl === true;
   const [focus, setFocus] = useState<RoomId | null>(null);
@@ -77,21 +86,25 @@ export function HomeClient({ portfolio }: HomeClientProps) {
   const nav = useMemo(() => active.map((id) => ({ id, label: ROOM_LABELS[id] })), [active]);
   const reducedMotion = useReducedMotion();
 
-  // The toggle that was focused unmounts with its view; land on the new view's heading.
-  const focusHeading = () => requestAnimationFrame(() => document.querySelector<HTMLElement>("h1")?.focus());
   const toggleView = () => {
     setStandardOverride((overridden) => !overridden);
     setActiveModal(null);
     setFocus(null);
     focusHeading();
   };
-  const handleSceneFailure = () => {
+  const handleSceneFailure = useCallback(() => {
     setSceneFailed(true);
     setStandardOverride(true);
     setActiveModal(null);
     setFocus(null);
     focusHeading();
-  };
+  }, []);
+  // room.glb never arrived (slow or blocked network): give up to Standard View rather than hold the splash.
+  useEffect(() => {
+    if (!showHUD || sceneReady) return;
+    const t = setTimeout(handleSceneFailure, SCENE_TIMEOUT_MS);
+    return () => clearTimeout(t);
+  }, [showHUD, sceneReady, handleSceneFailure]);
   const closeModal = () => setActiveModal(null);
   const closePanel = useCallback(() => {
     setFocus(null);
@@ -143,6 +156,7 @@ export function HomeClient({ portfolio }: HomeClientProps) {
             onArrive={setArrived}
             paused={desktopOpen || phoneOpen}
             contactOpenedOnce={contactOpenedOnce}
+            onReady={() => setSceneReady(true)}
           />
           </SceneBoundary>
           <HUD
