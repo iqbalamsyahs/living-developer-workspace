@@ -53,13 +53,16 @@ I led the build over about a year in a three-person Zynera team. I built course 
 
 Screenshots use sanitized data.
 
-## Screenshots (TODO)
-- [ ] Cover 16:9 — student course player
-- [ ] Gallery — teacher course editor (section ordering)
-- [ ] Gallery — quiz in progress with timer
-- [ ] Gallery — assignment grading
-- [ ] Gallery — notifications
-- Dummy teacher/student accounts only.
+## Screenshots
+Captured 2026-11-14 from a local run (temp SQLite, project seeders plus English-course dummy content), in `.playwright-mcp/british-english-feast/` (git-ignored; 1920x~840).
+- [x] Cover 16:9 — `s04-player.png` (student course player)
+- [x] Gallery — `t05-materials-sections.png` (teacher material list by section, drag handles)
+- [x] Gallery — `s05-quiz-timer.png` (quiz in progress with timer)
+- [x] Gallery — `t01-dashboard.png` (teacher dashboard)
+- [x] Gallery — `s03-overview.png` (course overview / table of contents)
+- Optional: `t02-courses.png`, `t03-course-editor.png`, `t04-course-students.png`, `t06-quizzes.png`, `s01-dashboard.png`, `s02-catalog.png`.
+- [ ] Assignment grading and notifications: skipped, the seeders create no submissions or notifications.
+- `t01-dashboard.png` was captured with a stray "millennials" text removed in the browser. It is a real typo in `resources/views/livewire/app/dashboard.blade.php:80` (after the "View" link). Fix it in the repo.
 
 ## Before publish
 - [x] Naming "British English Feast" confirmed OK (2026-11-14).

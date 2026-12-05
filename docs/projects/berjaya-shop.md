@@ -52,12 +52,15 @@ As a freelance project, I built the Laravel backend: the REST API the mobile app
 
 Screenshots use sanitized data.
 
-## Screenshots (TODO)
-- [ ] Cover 16:9 — admin product list
-- [ ] Gallery — product form with variants
-- [ ] Gallery — transaction list
-- [ ] Gallery — Midtrans Snap payment (sandbox)
-- Dummy data and Midtrans sandbox only.
+## Screenshots
+Captured 2026-11-14 from a local run (temp SQLite, dummy products/customers/orders), in `.playwright-mcp/berjaya-shop/` (git-ignored; 1600x900).
+- [x] Cover 16:9 — `01-products.png` (product list)
+- [x] Gallery — `02-product-form.png` + `02b-product-variants.png` (product form with variants)
+- [x] Gallery — `03-transactions.png` (payment + shipping status)
+- [x] Gallery — `04-transaction-detail.png` (expanded order items with variants and discounts)
+- Optional: `05-users.png` (admin list, thin).
+- [ ] Midtrans Snap payment: skipped, needs sandbox keys and the mobile app flow.
+- The admin panel still shows the default "app" logo and a "Cool image here" login placeholder. The dashboard (`/`) is empty, so don't use it.
 
 ## Before publish
 - [x] Generic title, no client/product name (decided 2026-11-14). Keep "Berjaya" out of all public fields and screenshots.

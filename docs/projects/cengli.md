@@ -51,13 +51,15 @@ I built it alone in a few days with Next.js Server Actions, Drizzle on Neon Post
 
 Screenshots use sanitized data.
 
-## Screenshots (TODO)
-- [ ] Cover 16:9 — group page with balances and settlement plan
-- [ ] Gallery — itemized receipt form (items, tax, discount)
-- [ ] Gallery — settle up modal
-- [ ] Gallery — invite link flow
-- [ ] Gallery — mobile view, light and dark
-- Use dummy names and amounts.
+## Screenshots
+Captured 2026-11-14 from a local run on a throwaway Neon branch (schema only, auto-deletes) with a temporary Clerk dev user (deleted afterwards). Dummy groups and amounts. In `.playwright-mcp/cengli/` (git-ignored; mobile 430x932, `*-full.png` are full-page).
+- [x] Cover — `03b-balances-full.png` (balances + suggested settlements). The app is mobile-first, so every shot is portrait. Place it on a 16:9 canvas for the cover.
+- [x] Gallery — `07b-itemized-receipt-full.png` (itemized receipt: items, tax, discount, per-item owner)
+- [x] Gallery — `04-settle-up.png` (settle up modal)
+- [x] Gallery — `02-group-detail.png` (expense history) and `01-groups.png` (group list)
+- [x] Gallery — `08-balances-dark.png` (dark mode)
+- Optional: `05-add-expense.png` (simple split form), `06-settings.png` (members with invite link buttons).
+- [ ] Invite link flow (`/invite/[token]`): skipped, it needs a second signed-in account.
 
 ## Before publish
 - [x] Repo link approved by the user (2026-11-14).
