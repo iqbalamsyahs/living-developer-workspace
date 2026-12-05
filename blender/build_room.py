@@ -1,12 +1,16 @@
 """Builds frontend/public/models/room.glb from blender/room.json.
 
-Run: blender -b -P blender/build_room.py -- [--no-bake] [--preview]
+Run: blender -b -P blender/build_room.py -- [--no-bake] [--preview] [--samples N] [--cpu]
 """
 import json
+import math
 import os
 import sys
 
+import bmesh
 import bpy
+import numpy as np
+from mathutils import Matrix
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -89,6 +93,209 @@ def build(spec):
             obj.parent = decor
 
 
+BAKE_SIZE = 2048
+BAKE_MARGIN = 16
+SCREENS = {"monitor_screen", "phone_screen"}
+
+
+def is_glow(obj):
+    return any(m and m.name.startswith(GLOW_PREFIX) for m in obj.data.materials)
+
+
+def join(objs, name, tag=False):
+    """Merges meshes into one new world-space object (bpy.ops.object.join silently no-ops headless).
+    With tag, faces get an int attribute `grp` = index of their source object."""
+    if not objs:
+        return None
+    bm = bmesh.new()
+    mats = []
+    for idx, o in enumerate(objs):
+        me = o.data.copy()
+        me.transform(o.matrix_world)
+        slot = [mats.index(m) if m in mats else (mats.append(m) or len(mats) - 1) for m in me.materials]
+        for poly in me.polygons:
+            poly.material_index = slot[poly.material_index] if slot else 0
+        if tag:
+            me.attributes.new("grp", "INT", "FACE").data.foreach_set("value", [idx] * len(me.polygons))
+        bm.from_mesh(me)
+        bpy.data.meshes.remove(me)
+    for o in objs:
+        bpy.data.objects.remove(o)
+    out = bpy.data.meshes.new(name)
+    bm.to_mesh(out)
+    bm.free()
+    for m in mats:
+        out.materials.append(m)
+    obj = bpy.data.objects.new(name, out)
+    bpy.context.scene.collection.objects.link(obj)
+    return obj
+
+
+def attach(obj, root):
+    """Parents a world-space object to an empty without moving it (the empty has translation only)."""
+    obj.parent = root
+    obj.location = -root.location
+
+
+def merge_groups():
+    """One baked mesh and one glow mesh per group (screens stay separate): few draw calls, per-object hover still works."""
+    baked = []
+    for root in [o for o in bpy.data.objects if o.type == "EMPTY"]:
+        kids = [c for c in root.children if c.type == "MESH" and c.name not in SCREENS]
+        glows, solids = [c for c in kids if is_glow(c)], [c for c in kids if not is_glow(c)]
+        glow = join(glows, f"{root.name}_glow")
+        if glow:
+            glow.visible_shadow = False  # window glass lets the moon in; LEDs cast nothing
+            attach(glow, root)
+        solid = join(solids, f"{root.name}_baked")
+        if solid:
+            attach(solid, root)
+            baked.append(solid)
+    return baked
+
+
+def use_gpu():
+    prefs = bpy.context.preferences.addons["cycles"].preferences
+    for kind in ("OPTIX", "CUDA"):
+        try:
+            prefs.compute_device_type = kind
+            prefs.get_devices()
+            devices = [d for d in prefs.devices if d.type == kind]
+            if devices:
+                for d in devices:
+                    d.use = True
+                bpy.context.scene.cycles.device = "GPU"
+                print(f"cycles: {kind}")
+                return
+        except TypeError:
+            continue
+    print("cycles: CPU")
+
+
+def combine(solids):
+    """Joins every baked mesh into one world-space object with faces tagged by group, so one unwrap/bake covers the room."""
+    names = [o.name for o in solids]
+    room = join(list(solids), "bake_all", tag=True)
+    while room.data.uv_layers:
+        room.data.uv_layers.remove(room.data.uv_layers[0])
+    room.data.uv_layers.new(name="bake")
+    return room, names
+
+
+def unwrap(obj):
+    view = bpy.context.view_layer
+    for o in bpy.context.scene.objects:
+        o.select_set(o == obj)
+    view.objects.active = obj
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_all(action="SELECT")
+    # Smart project packs at one texel density by itself. Headless, a separate pack_islands shrinks the
+    # layout to ~7% of the atlas, and a large island_margin (applied per island, thousands of them) does too.
+    bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=0.002, scale_to_bounds=True)
+    bpy.ops.object.mode_set(mode="OBJECT")
+
+
+def split(obj, names):
+    """Separates the baked room back into one `<group>_baked` mesh per group, parented to its empty."""
+    view = bpy.context.view_layer
+    for idx, name in enumerate(names):
+        if idx == len(names) - 1:
+            part = obj
+        else:
+            before = set(bpy.data.objects)
+            for o in bpy.context.scene.objects:
+                o.select_set(o == obj)
+            view.objects.active = obj
+            bpy.ops.object.mode_set(mode="EDIT")
+            bm = bmesh.from_edit_mesh(obj.data)
+            layer = bm.faces.layers.int["grp"]
+            for e in bm.edges:
+                e.select = False
+            for v in bm.verts:
+                v.select = False
+            for f in bm.faces:
+                f.select = f[layer] == idx
+            bm.select_flush_mode()
+            bmesh.update_edit_mesh(obj.data)
+            bpy.ops.mesh.separate(type="SELECTED")
+            bpy.ops.object.mode_set(mode="OBJECT")
+            part = next(o for o in bpy.data.objects if o not in before)
+        part.name = part.data.name = name
+        part.data.attributes.remove(part.data.attributes["grp"])
+        attach(part, bpy.data.objects[name.removesuffix("_baked")])
+
+
+def denoise(image):
+    """Runs the baked atlas through the compositor Denoise node in an empty scene."""
+    main = bpy.context.window.scene if bpy.context.window else bpy.context.scene
+    tmp = bpy.data.scenes.new("denoise")
+    tmp.render.resolution_x = tmp.render.resolution_y = BAKE_SIZE
+    tmp.render.resolution_percentage = 100
+    tmp.render.engine = "BLENDER_EEVEE_NEXT"
+    tmp.view_settings.view_transform = "Standard"
+    tmp.use_nodes = True
+    nt = tmp.node_tree
+    nt.nodes.clear()
+    src = nt.nodes.new("CompositorNodeImage")
+    src.image = image
+    dn = nt.nodes.new("CompositorNodeDenoise")
+    out = nt.nodes.new("CompositorNodeComposite")
+    nt.links.new(src.outputs["Image"], dn.inputs["Image"])
+    nt.links.new(dn.outputs["Image"], out.inputs["Image"])
+    path = os.path.join(OUT_DIR, "bake.png")
+    tmp.render.filepath = path
+    tmp.render.image_settings.file_format = "PNG"
+    with bpy.context.temp_override(scene=tmp):
+        bpy.ops.render.render(write_still=True, scene=tmp.name)
+    bpy.data.scenes.remove(tmp)
+    clean = bpy.data.images.load(path)
+    clean.name = "room_bake"
+    return clean
+
+
+def bake(objs):
+    scene = bpy.context.scene
+    scene.render.engine = "CYCLES"
+    if "--cpu" not in ARGS:
+        use_gpu()
+    scene.cycles.samples = int(ARGS[ARGS.index("--samples") + 1]) if "--samples" in ARGS else 256
+    image = bpy.data.images.new("room_bake_raw", BAKE_SIZE, BAKE_SIZE)
+    for m in {m for o in objs for m in o.data.materials}:
+        node = m.node_tree.nodes.new("ShaderNodeTexImage")
+        node.image = image
+        m.node_tree.nodes.active = node
+    view = bpy.context.view_layer
+    for o in bpy.context.scene.objects:
+        o.select_set(o in objs)
+    view.objects.active = objs[0]
+    bpy.ops.object.bake(type="COMBINED", margin=BAKE_MARGIN, use_clear=False)  # baked per object: clearing would wipe the previous ones
+    os.makedirs(OUT_DIR, exist_ok=True)
+    image.filepath_raw = os.path.join(OUT_DIR, "bake_raw.png")
+    image.file_format = "PNG"
+    image.save()
+    px = np.empty(len(image.pixels), dtype=np.float32)
+    image.pixels.foreach_get(px)
+    rgb_px = px.reshape(-1, 4)[:, :3]
+    print(f"bake raw: max={rgb_px.max():.3f} mean={rgb_px.mean():.4f} lit={(rgb_px.max(axis=1) > 0.001).mean():.3f}")
+    clean = denoise(image)
+    mat = bpy.data.materials.new("room_bake")
+    mat.use_nodes = True
+    nodes = mat.node_tree.nodes
+    tex = nodes.new("ShaderNodeTexImage")
+    tex.image = clean
+    p = nodes["Principled BSDF"]
+    mat.node_tree.links.new(tex.outputs["Color"], p.inputs["Base Color"])
+    # Unlit look for the preview (lights are removed after the bake); three.js swaps in MeshBasicMaterial anyway.
+    mat.node_tree.links.new(tex.outputs["Color"], p.inputs["Emission Color"])
+    p.inputs["Emission Strength"].default_value = 1.0
+    for o in objs:
+        o.data.materials.clear()
+        o.data.materials.append(mat)
+    for l in [o for o in bpy.data.objects if o.type == "LIGHT"]:
+        bpy.data.objects.remove(l)
+    scene.world.node_tree.nodes["Background"].inputs["Strength"].default_value = 0
+
+
 def export():
     os.makedirs(os.path.dirname(OUT_GLB), exist_ok=True)
     bpy.ops.export_scene.gltf(
@@ -98,6 +305,7 @@ def export():
         export_apply=True,
         export_draco_mesh_compression_enable=True,
         export_image_format="WEBP",
+        export_image_quality=85,
         export_cameras=False,
         export_lights=False,
     )
@@ -123,7 +331,7 @@ def look_at(obj, target):
 
 def lights():
     """Warm lamp is the key; cool moonlight from the window; very dark purple world."""
-    lamp = light("lamp", "POINT", [1.07, 1.6, 0.57], "#ffb86b", 150, shadow_soft_size=0.06)
+    lamp = light("lamp", "POINT", [1.07, 1.6, 0.57], "#ffb86b", 200, shadow_soft_size=0.06)
     moon = light("moon", "SUN", [2.2, 6, -4], "#8fa3d9", 1.5, angle=0.2)
     look_at(moon, [3, 0, 3])
     fill = light("monitor_fill", "AREA", [2.2, 1.7, 1.0], "#6f8fd6", 8, size=1.0)
@@ -132,7 +340,7 @@ def lights():
     world.use_nodes = True
     bg = world.node_tree.nodes["Background"]
     bg.inputs["Color"].default_value = rgb("#2a2238")
-    bg.inputs["Strength"].default_value = 1.0
+    bg.inputs["Strength"].default_value = 1.8
     bpy.context.scene.world = world
     return lamp, moon, fill
 
@@ -168,6 +376,12 @@ def main():
     color_management()
     build(spec)
     lights()
+    baked = merge_groups()
+    if "--no-bake" not in ARGS:
+        room, names = combine(baked)
+        unwrap(room)
+        bake([room])
+        split(room, names)
     if "--preview" in ARGS:
         preview()
     export()
