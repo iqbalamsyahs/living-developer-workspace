@@ -82,6 +82,11 @@ def build(spec):
             obj.data.materials.append(material(b))
             obj.parent = root
             obj.location = obj.location - root.location
+    decor = bpy.data.objects["decor"]
+    for make in shapes.PERSONAL_PROPS:
+        for obj, color, mat in make():
+            obj.data.materials.append(material({"color": color, "mat": mat}))
+            obj.parent = decor
 
 
 def export():
@@ -99,11 +104,72 @@ def export():
     print(f"wrote {OUT_GLB} ({os.path.getsize(OUT_GLB)} bytes)")
 
 
+def light(name, kind, at, color, energy, **props):
+    data = bpy.data.lights.new(name, kind)
+    data.color = rgb(color)[:3]
+    data.energy = energy
+    for k, v in props.items():
+        setattr(data, k, v)
+    obj = bpy.data.objects.new(name, data)
+    obj.location = shapes.to_bl(at)
+    bpy.context.scene.collection.objects.link(obj)
+    return obj
+
+
+def look_at(obj, target):
+    direction = shapes.to_bl(target) - obj.location
+    obj.rotation_euler = direction.to_track_quat("-Z", "Y").to_euler()
+
+
+def lights():
+    """Warm lamp is the key; cool moonlight from the window; very dark purple world."""
+    lamp = light("lamp", "POINT", [1.07, 1.6, 0.57], "#ffb86b", 150, shadow_soft_size=0.06)
+    moon = light("moon", "SUN", [2.2, 6, -4], "#8fa3d9", 1.5, angle=0.2)
+    look_at(moon, [3, 0, 3])
+    fill = light("monitor_fill", "AREA", [2.2, 1.7, 1.0], "#6f8fd6", 8, size=1.0)
+    look_at(fill, [2.2, 1.0, 3])
+    world = bpy.data.worlds.new("world")
+    world.use_nodes = True
+    bg = world.node_tree.nodes["Background"]
+    bg.inputs["Color"].default_value = rgb("#2a2238")
+    bg.inputs["Strength"].default_value = 1.0
+    bpy.context.scene.world = world
+    return lamp, moon, fill
+
+
+def color_management():
+    vs = bpy.context.scene.view_settings
+    vs.view_transform = "Standard"
+    vs.look = "None"
+
+
+def preview():
+    """Renders the OVERVIEW camera (room.ts) to blender/out/preview.png."""
+    scene = bpy.context.scene
+    cam = bpy.data.objects.new("preview_cam", bpy.data.cameras.new("preview_cam"))
+    scene.collection.objects.link(cam)
+    cam.location = shapes.to_bl([13, 9.5, 13])
+    look_at(cam, [3, 1.2, 3])
+    cam.data.sensor_fit = "VERTICAL"
+    cam.data.angle_y = 0.6108652  # 35 deg, three.js fov is vertical
+    scene.camera = cam
+    scene.render.engine = "BLENDER_EEVEE_NEXT"
+    scene.render.resolution_x, scene.render.resolution_y = 1600, 1000
+    os.makedirs(OUT_DIR, exist_ok=True)
+    scene.render.filepath = os.path.join(OUT_DIR, "preview.png")
+    bpy.ops.render.render(write_still=True)
+    bpy.data.objects.remove(cam)
+
+
 def main():
     with open(SPEC, encoding="utf-8") as f:
         spec = json.load(f)
     clear_scene()
+    color_management()
     build(spec)
+    lights()
+    if "--preview" in ARGS:
+        preview()
     export()
 
 
