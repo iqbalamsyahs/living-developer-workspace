@@ -26,13 +26,15 @@ interface MessagesAppProps {
   email: string;
   blurb?: string;
   photo?: RawImage;
+  /** Sent bubbles; owned by PhoneScreen so they survive going home and back within one open. */
+  sent: string[];
+  onSent: (text: string) => void;
   onBack: () => void;
 }
 
 /** A chat with the owner. Send hands the text to the visitor's mail app; copy buttons cover webmail users. */
-export function MessagesApp({ name, email, blurb, photo, onBack }: MessagesAppProps) {
+export function MessagesApp({ name, email, blurb, photo, sent, onSent, onBack }: MessagesAppProps) {
   const [draft, setDraft] = useState("");
-  const [sent, setSent] = useState<string[]>([]);
   const message = useCopy();
   const address = useCopy();
   const last = sent.at(-1);
@@ -40,9 +42,9 @@ export function MessagesApp({ name, email, blurb, photo, onBack }: MessagesAppPr
   const send = () => {
     const text = draft.trim();
     if (!text) return;
-    setSent((s) => [...s, text]);
+    onSent(text);
     setDraft("");
-    window.location.href = mailtoHref(email, text);
+    window.open(mailtoHref(email, text), "_self");
   };
 
   return (

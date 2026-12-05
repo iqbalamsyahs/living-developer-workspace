@@ -28,6 +28,7 @@ export function PhoneScreen({ name, contact, availability, photo, onExit }: Phon
   const [rect, setRect] = useState<Rect>(viewportRect);
   const [view, setView] = useState<PhoneView>("lock");
   const [leaving, setLeaving] = useState(false);
+  const [sent, setSent] = useState<string[]>([]);
   const rootRef = useRef<HTMLDivElement>(null);
   const zone = availability?.timezone || "Asia/Jakarta";
   const time = useLocalTime(zone)?.slice(0, 5);
@@ -143,7 +144,12 @@ export function PhoneScreen({ name, contact, availability, photo, onExit }: Phon
         )}
 
         {view === "messages" && contact?.email && (
-          <MessagesApp name={name} email={contact.email} blurb={contact.blurb} photo={photo} onBack={() => setView("home")} />
+          <MessagesApp name={name} email={contact.email} blurb={contact.blurb}
+            photo={photo}
+            sent={sent}
+            onSent={(text) => setSent((s) => [...s, text])}
+            onBack={() => setView("home")}
+          />
         )}
         {view === "mail" && contact?.email && <MailApp email={contact.email} onBack={() => setView("home")} />}
       </div>

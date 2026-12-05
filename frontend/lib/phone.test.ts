@@ -72,3 +72,8 @@ test("shouldBuzz only in overview, with contact, without reduced motion, before 
   assert.equal(shouldBuzz({ ...base, reducedMotion: true }), false);
   assert.equal(shouldBuzz({ ...base, openedOnce: true }), false);
 });
+
+test("phoneApps survives a social with no platform from the CMS", () => {
+  const apps = phoneApps({ email: "", socials: [{ platform: null as unknown as string, url: "https://a" }] });
+  assert.deepEqual(apps, [{ kind: "social", platform: "link", url: "https://a" }]);
+});

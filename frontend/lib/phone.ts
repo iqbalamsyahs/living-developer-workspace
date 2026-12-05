@@ -33,7 +33,7 @@ export type PhoneApp = { kind: "messages" } | { kind: "mail" } | { kind: "social
 export function phoneApps(contact?: Contact): PhoneApp[] {
   if (!contact) return [];
   const apps: PhoneApp[] = contact.email ? [{ kind: "messages" }, { kind: "mail" }] : [];
-  for (const s of contact.socials ?? []) if (s.url) apps.push({ kind: "social", platform: s.platform, url: s.url });
+  for (const s of contact.socials ?? []) if (s.url) apps.push({ kind: "social", platform: s.platform || "link", url: s.url });
   return apps;
 }
 
