@@ -1,0 +1,84 @@
+"use client";
+
+import { useEffect, useMemo } from "react";
+import { useGLTF } from "@react-three/drei";
+import { Box3, Color, type Material, type Mesh, MeshBasicMaterial, type MeshStandardMaterial, type Object3D, Vector3 } from "three";
+import { GLOW_PREFIX, ROOM_GLB, ROOM_ORDER, type RoomId, type Vec3 } from "@/lib/room";
+
+const DRACO = "/draco/";
+const HOVER = 1.6;
+const HOVER_GLOW = 1.4;
+
+export interface RoomModel {
+  decor: Object3D;
+  objects: Record<RoomId, Object3D>;
+  /** Top-centre of each object in world space, where its hover label sits. */
+  labels: Record<RoomId, Vec3>;
+}
+
+interface Swapped {
+  glow: boolean;
+  base: Color;
+}
+
+function isMesh(o: Object3D): o is Mesh {
+  return (o as Mesh).isMesh === true;
+}
+
+/** Unlit stand-in: baked surfaces show their atlas texel, glow surfaces their emissive colour. */
+function unlit(source: Material): MeshBasicMaterial {
+  const std = source as MeshStandardMaterial;
+  const glow = source.name.startsWith(GLOW_PREFIX);
+  const color = glow ? std.emissive.clone() : new Color(1, 1, 1);
+  const m = new MeshBasicMaterial({ color, map: glow ? null : std.map, toneMapped: false });
+  m.userData = { glow, base: color.clone() } satisfies Swapped;
+  return m;
+}
+
+/** Brightens every material under `node` while it is hovered (unlit materials have no light to react to). */
+export function setLit(node: Object3D, lit: boolean) {
+  node.traverse((o) => {
+    if (!isMesh(o)) return;
+    const m = o.material as MeshBasicMaterial;
+    const { glow, base } = m.userData as Swapped;
+    m.color.copy(base).multiplyScalar(lit ? (glow ? HOVER_GLOW : HOVER) : 1);
+  });
+}
+
+export function useRoomModel(): RoomModel {
+  const { scene } = useGLTF(ROOM_GLB, DRACO);
+  const model = useMemo(() => {
+    const root = scene.clone(true);
+    const swapped: MeshBasicMaterial[] = [];
+    root.traverse((o) => {
+      if (!isMesh(o)) return;
+      const m = unlit(o.material as Material);
+      swapped.push(m);
+      o.material = m;
+    });
+    root.updateMatrixWorld(true);
+    const find = (name: string) => {
+      const node = root.getObjectByName(name);
+      if (!node) throw new Error(`room.glb has no node "${name}"`);
+      return node;
+    };
+    const objects = Object.fromEntries(ROOM_ORDER.map((id) => [id, find(id)])) as Record<RoomId, Object3D>;
+    const labels = Object.fromEntries(
+      ROOM_ORDER.map((id) => {
+        const box = new Box3().setFromObject(objects[id]);
+        const c = box.getCenter(new Vector3());
+        return [id, [c.x, box.max.y + 0.35, c.z]];
+      }),
+    ) as Record<RoomId, Vec3>;
+    // PhoneRig places the phone; its pivot is already PHONE_BODY.
+    objects.contact.position.set(0, 0, 0);
+    return { decor: find("decor"), objects, labels, swapped };
+  }, [scene]);
+
+  // The source materials and the shared atlas stay in useGLTF's cache; only the clones are ours.
+  useEffect(() => () => model.swapped.forEach((m) => m.dispose()), [model]);
+
+  return model;
+}
+
+useGLTF.preload(ROOM_GLB, DRACO);

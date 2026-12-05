@@ -16,7 +16,7 @@ export function roomSpec(): RoomSpec {
   };
 }
 
-if (import.meta.main) {
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const out = fileURLToPath(new URL("../../blender/room.json", import.meta.url));
   writeFileSync(out, JSON.stringify(roomSpec(), null, 1));
   console.log(`wrote ${out}`);

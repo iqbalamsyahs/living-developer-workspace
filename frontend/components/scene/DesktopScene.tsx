@@ -1,26 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ElementRef } from "react";
+import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ElementRef } from "react";
 import { Canvas, useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
-import { ContactShadows, Environment, Html, Lightformer, OrbitControls } from "@react-three/drei";
-import {
-  BoxGeometry,
-  type BufferGeometry,
-  CanvasTexture,
-  CylinderGeometry,
-  type Group,
-  IcosahedronGeometry,
-  MathUtils,
-  Matrix4,
-  Quaternion,
-  SRGBColorSpace,
-  Vector3,
-} from "three";
+import { Html, OrbitControls } from "@react-three/drei";
+import { type Group, MathUtils, Matrix4, type Object3D, Quaternion, Vector3 } from "three";
 import { MONITOR_FILL } from "@/lib/desktop";
 import {
   CAMERA_FOV,
   clampTarget,
-  DECOR,
   fitDistance,
   MONITOR_SCREEN,
   OBJECTS,
@@ -28,13 +15,12 @@ import {
   OVERVIEW,
   PHONE_BODY,
   PHONE_SCREEN,
+  ROOM_ORDER,
   screenFacingPose,
-  type Box,
-  type Material,
   type RoomId,
-  type Shape,
   type Vec3,
 } from "@/lib/room";
+import { setLit, useRoomModel } from "./useRoomModel";
 import { BUZZ_EVERY_MS, BUZZ_FOR_MS, heldPhonePosition, PHONE_ASPECT, PHONE_FILL, shouldBuzz } from "@/lib/phone";
 
 const DAMP_LAMBDA = 6;
@@ -56,6 +42,8 @@ interface DesktopSceneProps {
   paused?: boolean;
   /** The phone was opened once this visit: it stops buzzing on the desk. */
   contactOpenedOnce?: boolean;
+  /** Called once the room model has loaded and is on screen. */
+  onReady?: () => void;
 }
 
 type ControlsImpl = ElementRef<typeof OrbitControls>;
@@ -63,91 +51,6 @@ type ControlsImpl = ElementRef<typeof OrbitControls>;
 // Deferred cursor clear (rAF) makes over/out ordering-safe when moving straight
 // from one object to another: the new over re-sets the flag before the clear runs.
 let interactiveHovered = false;
-
-interface Kit {
-  geometry: Record<Shape, BufferGeometry>;
-  texture: Record<"wood" | "fabric", CanvasTexture>;
-}
-
-const MATERIAL: Record<Material | "paint", { roughness: number; metalness: number; texture?: keyof Kit["texture"] }> = {
-  paint: { roughness: 0.92, metalness: 0 },
-  wood: { roughness: 0.72, metalness: 0, texture: "wood" },
-  fabric: { roughness: 1, metalness: 0, texture: "fabric" },
-  plastic: { roughness: 0.42, metalness: 0 },
-  metal: { roughness: 0.32, metalness: 0.85 },
-  glass: { roughness: 0.05, metalness: 0.3 },
-  ceramic: { roughness: 0.22, metalness: 0 },
-};
-
-/** Grayscale noise drawn once into a canvas; multiplied by each box color, so one texture serves every wood/fabric tone. */
-function noiseTexture(draw: (ctx: CanvasRenderingContext2D, rand: () => number) => void): CanvasTexture {
-  const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = 256;
-  const ctx = canvas.getContext("2d");
-  let seed = 7;
-  const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  if (ctx) draw(ctx, rand);
-  const t = new CanvasTexture(canvas);
-  t.colorSpace = SRGBColorSpace;
-  return t;
-}
-
-function createKit(): Kit {
-  return {
-    geometry: {
-      box: new BoxGeometry(1, 1, 1),
-      cylinder: new CylinderGeometry(0.5, 0.5, 1, 28),
-      sphere: new IcosahedronGeometry(0.5, 1),
-    },
-    texture: {
-      // Vertical grain streaks of varying width and tone.
-      wood: noiseTexture((ctx, rand) => {
-        ctx.fillStyle = "#e6e6e6";
-        ctx.fillRect(0, 0, 256, 256);
-        for (let i = 0; i < 90; i++) {
-          const v = 170 + Math.floor(rand() * 85);
-          ctx.fillStyle = `rgba(${v},${v},${v},0.55)`;
-          ctx.fillRect(rand() * 256, 0, 0.6 + rand() * 3, 256);
-        }
-      }),
-      // Fine speckle that reads as woven fibre under the lamp.
-      fabric: noiseTexture((ctx, rand) => {
-        ctx.fillStyle = "#ececec";
-        ctx.fillRect(0, 0, 256, 256);
-        for (let i = 0; i < 6000; i++) {
-          const v = 190 + Math.floor(rand() * 65);
-          ctx.fillStyle = `rgb(${v},${v},${v})`;
-          ctx.fillRect(rand() * 256, rand() * 256, 1, 1);
-        }
-      }),
-    },
-  };
-}
-
-// ponytail: one mesh + material per box (~300 draw calls); merge static DECOR or instance by material if FPS drops on low-end GPUs.
-function Boxes({ boxes, kit, hovered = false, castShadow = true }: { boxes: Box[]; kit: Kit; hovered?: boolean; castShadow?: boolean }) {
-  return boxes.map((b, i) => {
-    const m = MATERIAL[b.mat ?? "paint"];
-    const map = m.texture ? kit.texture[m.texture] : null;
-    return (
-      <mesh key={i} geometry={kit.geometry[b.shape ?? "box"]} position={b.position} scale={b.size} castShadow={castShadow && !b.glow} receiveShadow>
-        <meshStandardMaterial
-          color={b.color}
-          map={map}
-          bumpMap={map}
-          bumpScale={map ? 0.6 : 0}
-          roughness={m.roughness}
-          metalness={m.metalness}
-          transparent={b.mat === "glass"}
-          opacity={b.mat === "glass" ? 0.35 : 1}
-          emissive={b.color}
-          emissiveIntensity={b.glow ? (hovered ? 1.4 : 1) : hovered ? 0.3 : 0}
-          toneMapped={!b.glow}
-        />
-      </mesh>
-    );
-  });
-}
 
 interface PhoneProps {
   focus: RoomId | null;
@@ -158,7 +61,6 @@ interface PhoneProps {
 }
 
 const DESK = { position: new Vector3(...PHONE_BODY.position), quaternion: new Quaternion() };
-const NEG_BODY: Vec3 = [-PHONE_BODY.position[0], -PHONE_BODY.position[1], -PHONE_BODY.position[2]];
 
 /** Held transform: screen centered in the contact pose's view, facing the camera, long side up, sized by PHONE_FILL. */
 function heldPhone(aspect: number) {
@@ -176,7 +78,7 @@ function heldPhone(aspect: number) {
 }
 
 /** The phone, moved as one piece between the desk and the held pose; buzzes on the desk to draw a click. */
-function PhoneRig({ boxes, kit, lit, focus, reducedMotion, buzz, onArrive }: PhoneProps & { boxes: Box[]; kit: Kit; lit: boolean }) {
+function PhoneRig({ node, lit, focus, reducedMotion, buzz, onArrive }: PhoneProps & { node: Object3D; lit: boolean }) {
   const outer = useRef<Group>(null);
   const aspect = useThree((s) => s.size.width / s.size.height);
   const held = focus === "contact";
@@ -228,41 +130,38 @@ function PhoneRig({ boxes, kit, lit, focus, reducedMotion, buzz, onArrive }: Pho
     if (now !== buzzing) setBuzzing(now);
   });
 
+  const glowing = lit || buzzing;
+  useEffect(() => setLit(node, glowing), [node, glowing]);
+
   return (
     <group ref={outer} position={PHONE_BODY.position}>
-      <group position={NEG_BODY}>
-        <Boxes boxes={boxes} kit={kit} hovered={lit || buzzing} castShadow={false} />
-      </group>
+      <primitive object={node} />
     </group>
   );
 }
 
 function RoomObject({
   id,
+  node,
+  labelAt,
   label,
   clickable,
   showLabel,
-  kit,
   onSelect,
   phone,
 }: {
   id: RoomId;
+  node: Object3D;
+  labelAt: Vec3;
   label: string;
   clickable: boolean;
   /** Only for "contact": lets the phone lift off the desk. */
   phone?: PhoneProps;
   /** False while a panel is open: the camera is framed on an object and the label would sit over it. */
   showLabel: boolean;
-  kit: Kit;
   onSelect: (id: RoomId) => void;
 }) {
   const [hovered, setHovered] = useState(false);
-  const boxes = OBJECTS[id].boxes;
-  const labelAt = useMemo<Vec3>(() => {
-    const lo = (a: number) => Math.min(...boxes.map((b) => b.position[a] - b.size[a] / 2));
-    const hi = (a: number) => Math.max(...boxes.map((b) => b.position[a] + b.size[a] / 2));
-    return [(lo(0) + hi(0)) / 2, hi(1) + 0.35, (lo(2) + hi(2)) / 2];
-  }, [boxes]);
 
   // Drop hover state without waiting for a pointer move (after a click, or when the object stops being clickable).
   const clearHover = () => {
@@ -308,9 +207,12 @@ function RoomObject({
     : {};
 
   const lit = clickable && hovered;
+  useEffect(() => {
+    if (!phone) setLit(node, lit);
+  }, [node, lit, phone]);
   return (
     <group {...handlers}>
-      {phone ? <PhoneRig boxes={boxes} kit={kit} lit={lit} {...phone} /> : <Boxes boxes={boxes} kit={kit} hovered={lit} />}
+      {phone ? <PhoneRig node={node} lit={lit} {...phone} /> : <primitive object={node} />}
       {lit && showLabel && (
         <Html position={labelAt} center pointerEvents="none" zIndexRange={[5, 0]}>
           <span className="pointer-events-none whitespace-nowrap rounded-sm border border-line bg-surface/90 px-2 py-1 font-mono text-xs text-text-primary">
@@ -416,8 +318,44 @@ function keepInRoom(e?: { target: ControlsImpl }) {
   t.set(x, y, z);
 }
 
+/** The baked room from room.glb. Suspends while it loads; a load error propagates out of the Canvas to SceneBoundary. */
+function Room({
+  active,
+  labels,
+  focus,
+  onSelect,
+  phone,
+  onReady,
+}: Pick<DesktopSceneProps, "active" | "labels" | "focus" | "onSelect" | "onReady"> & { phone: PhoneProps }) {
+  const model = useRoomModel();
+  const onReadyRef = useRef(onReady);
+  useEffect(() => {
+    onReadyRef.current = onReady;
+  }, [onReady]);
+  useEffect(() => onReadyRef.current?.(), []);
+
+  return (
+    <>
+      <primitive object={model.decor} />
+      {ROOM_ORDER.map((id) => (
+        <RoomObject
+          key={id}
+          id={id}
+          node={model.objects[id]}
+          labelAt={model.labels[id]}
+          label={labels[id]}
+          clickable={active.includes(id)}
+          showLabel={focus === null}
+          onSelect={onSelect}
+          phone={id === "contact" ? phone : undefined}
+        />
+      ))}
+    </>
+  );
+}
+
 /**
- * Night bedroom built from code primitives with procedural wood/fabric textures. Renders at z-0 behind the HUD
+ * Night bedroom modelled and baked in Blender (blender/build_room.py), drawn unlit. Renders at z-0 behind the HUD
  * overlay; the wrapper is aria-hidden since interactive content lives in HUD/Modal.
  */
 export function DesktopScene({
@@ -431,6 +369,7 @@ export function DesktopScene({
   onArrive,
   paused = false,
   contactOpenedOnce = false,
+  onReady,
 }: DesktopSceneProps) {
   // The phone screen may only turn on once both the camera and the lifted phone have arrived.
   const cameraAt = useRef<RoomId | null | undefined>(undefined);
@@ -466,82 +405,36 @@ export function DesktopScene({
     };
   }, []);
 
-  const kit = useMemo(() => createKit(), []);
-  useEffect(
-    () => () => {
-      Object.values(kit.geometry).forEach((g) => g.dispose());
-      Object.values(kit.texture).forEach((t) => t.dispose());
-    },
-    [kit],
-  );
-
   return (
     <div aria-hidden className="fixed inset-0 z-0">
       <Canvas
         dpr={[1, 2]}
         frameloop={paused ? "demand" : "always"}
-        shadows="percentage"
+        flat
         camera={{ position: OVERVIEW.position, fov: CAMERA_FOV }}
         onPointerMissed={onBackgroundClick}
         onCreated={({ gl }) => {
-          // Static room: render the lamp shadow once instead of 6 cube faces every frame.
-          gl.shadowMap.autoUpdate = false;
-          gl.shadowMap.needsUpdate = true;
           gl.domElement.addEventListener("webglcontextlost", () => {
             if (mountedRef.current) onContextLost?.();
           });
         }}
       >
         <color attach="background" args={["#0f0d17"]} />
-        <ambientLight intensity={0.6} color="#b9a8d6" />
-        {/* Inside the lamp shade (above the stem, so the stem does not shadow everything): the main warm source. */}
-        <pointLight
-          position={[1.07, 1.62, 0.57]}
-          intensity={9}
-          distance={9}
-          decay={1.6}
-          color="#ffb86b"
-          castShadow
-          shadow-mapSize={[1024, 1024]}
-          shadow-bias={-0.002}
-          shadow-camera-near={0.05}
-        />
-        <pointLight position={[2.2, 1.8, 0.8]} intensity={1.5} distance={3} color="#9be7c4" />
-        <pointLight position={[2.2, 2.6, 0.6]} intensity={2} distance={5} color="#6f8fd6" />
-        {/* Cool moonlight from the window side keeps the dark faces readable. */}
-        <directionalLight position={[4, 7, 1]} intensity={0.7} color="#8fa3d9" />
-
-        {/* Local soft reflections so metal/plastic read as such; no HDR download. */}
-        <Environment resolution={64} environmentIntensity={0.35}>
-          <Lightformer position={[1.07, 1.5, 0.57]} scale={1.5} intensity={3} color="#ffb86b" />
-          <Lightformer position={[2.2, 2.6, -1]} scale={[2, 1.4, 1]} intensity={1.5} color="#6f8fd6" />
-          <Lightformer position={[8, 6, 8]} scale={6} intensity={0.4} color="#b9a8d6" />
-        </Environment>
-
-        <Boxes boxes={DECOR} kit={kit} />
-        {(Object.keys(OBJECTS) as RoomId[]).map((id) => (
-          <RoomObject
-            key={id}
-            id={id}
-            label={labels[id]}
-            clickable={active.includes(id)}
-            showLabel={focus === null}
-            kit={kit}
+        <Suspense fallback={null}>
+          <Room
+            active={active}
+            labels={labels}
+            focus={focus}
             onSelect={onSelect}
-            phone={
-              id === "contact"
-                ? {
-                    focus,
-                    reducedMotion,
-                    buzz: shouldBuzz({ focus, contactActive: active.includes("contact"), reducedMotion, openedOnce: contactOpenedOnce }),
-                    onArrive: onPhoneArrive,
-                  }
-                : undefined
-            }
+            phone={{
+              focus,
+              reducedMotion,
+              buzz: shouldBuzz({ focus, contactActive: active.includes("contact"), reducedMotion, openedOnce: contactOpenedOnce }),
+              onArrive: onPhoneArrive,
+            }}
+            onReady={onReady}
           />
-        ))}
-
-        <ContactShadows position={[3, 0.002, 3]} opacity={0.6} scale={6} blur={2.2} far={2.5} resolution={512} frames={1} color="#0f0d17" />
+        </Suspense>
 
         <CameraRig focus={focus} reducedMotion={reducedMotion} onArrive={onCameraArrive} />
 

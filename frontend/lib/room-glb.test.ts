@@ -23,7 +23,7 @@ function worldBounds(name: string): { min: Vec3; max: Vec3 } {
   const acc = json.accessors[mesh.primitives[0].attributes.POSITION];
   const off: Vec3 = [0, 0, 0];
   while (i !== undefined) {
-    const n = json.nodes[i];
+    const n: GltfJson["nodes"][number] = json.nodes[i];
     assert.equal(n.rotation, undefined, `${n.name} is rotated`);
     assert.equal(n.scale, undefined, `${n.name} is scaled`);
     n.translation?.forEach((v, k) => (off[k] += v));
