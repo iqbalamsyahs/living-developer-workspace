@@ -25,7 +25,7 @@ test("document counts", () => {
 
 test("images use the importer's _sanityAsset shape, not a nested asset", () => {
   for (const p of ofType("project")) {
-    assert.match(p.coverImage._sanityAsset, /^image@(https|file):\/\//, p.title);
+    assert.match(p.coverImage._sanityAsset, /^image@(https:\/\/|file:\/\/\.\/images\/)/, p.title);
     assert.equal(p.coverImage.asset, undefined, p.title);
   }
   assert.match(ofType("profile")[0].photo._sanityAsset, /^image@https:\/\//);

@@ -1,13 +1,12 @@
 // Usage: node content/build-import.mjs  ->  content/content.ndjson
 import { writeFileSync } from "node:fs";
-import { fileURLToPath, pathToFileURL } from "node:url";
 import { bio, email, experiences, faq, philosophy, photo, projects, services, socials, stack } from "./data.mjs";
 
 const keyed = (prefix, items) => items.map((item, i) => ({ _key: `${prefix}${i}`, ...item }));
 // `_sanityAsset` sits on the image object itself; the importer uploads the URL and writes `asset._ref`.
 const image = (url, alt) => ({ _type: "image", _sanityAsset: `image@${url}`, alt });
-// Local screenshots: absolute file URL resolved from this script, so the importer finds them on the owner's machine.
-const localUrl = (file) => pathToFileURL(fileURLToPath(new URL(`./images/${file}`, import.meta.url))).href;
+// Local screenshots: `sanity dataset import` resolves `file://./` against the ndjson's own folder.
+const localUrl = (file) => `file://./images/${file}`;
 const opt = (key, value) => (value?.length ? { [key]: value } : {});
 const block = (text, i = 0) => ({
   _type: "block",
