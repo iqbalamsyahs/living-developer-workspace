@@ -84,6 +84,34 @@ export interface WindowsState {
   area: Size;
 }
 
+/** Share of the viewport width the monitor takes while browsing the project list. */
+export const LIST_FILL = 0.48;
+/** The list never renders narrower than this (px), so it stays usable in small windows. */
+const MIN_LIST_WIDTH = 640;
+/** Rendered size (px) of the list's base text, whatever the camera distance. */
+const LIST_TEXT = 13;
+
+/** Width the list pose's fill is a share of: wider than 16:9 adds room around the monitor, not size. */
+const listBase = (vw: number, vh: number) => Math.min(vw, (vh * 16) / 9);
+
+/** How much of the view the monitor fills in each pose; the detail pose leaves the HUD's edges clear. */
+export function monitorFills(vw: number, vh: number): { list: number; detail: number } {
+  const detail = Math.min(MONITOR_FILL, 1 - 160 / vw, 1 - 144 / vh);
+  return { list: Math.min(detail, Math.max(LIST_FILL, MIN_LIST_WIDTH / listBase(vw, vh))), detail };
+}
+
+/** Layout size (px) of the monitor's HTML: its on-screen size in the detail pose, so text there is 1:1. */
+export function screenSize(vw: number, vh: number): Size {
+  const { detail } = monitorFills(vw, vh);
+  const width = Math.min(detail * vw, detail * vh * SCREEN_ASPECT);
+  return { width, height: width / SCREEN_ASPECT };
+}
+
+/** Font size (layout px) that comes out as LIST_TEXT once the list pose has scaled it down. */
+export function listFontPx(vw: number, vh: number): number {
+  return (LIST_TEXT * screenSize(vw, vh).width) / (monitorFills(vw, vh).list * listBase(vw, vh));
+}
+
 export const WINDOW_SIZE: Size = { width: 560, height: 420 };
 export const CASCADE = 28;
 

@@ -9,6 +9,9 @@ import {
   filterProjects,
   initialWindows,
   initials,
+  listFontPx,
+  monitorFills,
+  screenSize,
   screenRect,
   SCREEN_ASPECT,
   topWindow,
@@ -109,3 +112,18 @@ test("desktop labels are English like the rest of the site", () => {
   assert.equal(ALL_LABEL, "All");
   assert.deepEqual(CONTEXT_LABELS, { office: "Office", freelance: "Freelance", personal: "Personal" });
 });
+
+test("monitorFills: list half-size, detail near-full, on a laptop", () => {
+  assert.deepEqual(monitorFills(1920, 1080), { list: 0.48, detail: 0.86 });
+});
+for (const [vw, vh] of [[768, 600], [800, 700], [1366, 768], [1440, 900], [2560, 1080]]) {
+  test(`screen fits and list text stays readable at ${vw}x${vh}`, () => {
+    const { list, detail } = monitorFills(vw, vh);
+    const size = screenSize(vw, vh);
+    assert.ok(list <= detail);
+    assert.ok(size.width <= vw - 160 + 1e-9 && size.height <= vh - 144 + 1e-9);
+    assert.ok(Math.abs(size.width / size.height - SCREEN_ASPECT) < 1e-9);
+    const listWidth = list * Math.min(vw, (vh * 16) / 9);
+    assert.ok(listFontPx(vw, vh) * (listWidth / size.width) >= 13 - 1e-9);
+  });
+}

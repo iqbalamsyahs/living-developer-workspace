@@ -278,6 +278,31 @@ export function screenFacingPose(screen: Box, fovDeg: number, aspect: number, fi
   return { position: [x, y, z + depth / 2 + d], target: screen.position };
 }
 
+/**
+ * Monitor pose for browsing the project list: head-on, with the camera lowered so the desk and keyboard
+ * show under the screen. The closer the screen fills the view, the less it is lowered.
+ */
+export function monitorListPose(aspect: number, fill: number): CameraPose {
+  const [w, h, depth] = MONITOR_SCREEN.size;
+  const [x, y, z] = MONITOR_SCREEN.position;
+  const d = fitDistance(w, h, CAMERA_FOV, Math.min(aspect, 16 / 9), fill);
+  const eye = y - (0.23 * Math.max(0, 0.86 - fill)) / 0.38;
+  return { position: [x, eye, z + depth / 2 + d], target: [x, eye, z] };
+}
+
+/** Seconds a camera flight takes, and the short hop between the monitor's list and detail poses. */
+export const FLIGHT_S = 1.1;
+export const DETAIL_FLIGHT_S = 0.5;
+
+export function easeInOut(t: number): number {
+  return t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2;
+}
+
+/** Flight clock: the first frame after the canvas idled carries a huge delta, which must not skip the flight. */
+export function advanceFlight(elapsed: number, delta: number): number {
+  return elapsed + Math.min(delta, 0.05);
+}
+
 export const OVERVIEW: CameraPose = { position: [13, 9.5, 13], target: [3, 1.2, 3] };
 
 export const ORBIT_LIMITS = {

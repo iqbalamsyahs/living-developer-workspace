@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { buildPortfolio } from "./portfolio.ts";
-import { activeRoomIds, clampTarget, fitDistance, fromSketch, MONITOR_SCREEN, OBJECTS, ORBIT_LIMITS, OVERVIEW, ROOM_ORDER, screenFacingPose } from "./room.ts";
+import { activeRoomIds, advanceFlight, CAMERA_FOV, clampTarget, easeInOut, monitorListPose, fitDistance, fromSketch, MONITOR_SCREEN, OBJECTS, ORBIT_LIMITS, OVERVIEW, ROOM_ORDER, screenFacingPose } from "./room.ts";
 
 test("fromSketch maps sketch (x,y floor; z up) to a centered three.js box", () => {
   const b = fromSketch(0, 0, -0.2, 6, 6, 0.2, "#6b4a3a");
@@ -69,4 +69,26 @@ test("screenFacingPose looks straight at the monitor screen, sized by the limiti
 test("fitDistance frames a portrait phone screen by its height", () => {
   const t = Math.tan((35 * Math.PI) / 360);
   assert.ok(Math.abs(fitDistance(0.15, 0.29, 35, 16 / 9, 0.8) - 0.145 / (t * 0.8)) < 1e-9);
+});
+
+test("list pose on 16:9 shows the whole keyboard and clears the HUD bar", () => {
+  const p = monitorListPose(16 / 9, 0.48);
+  const t = Math.tan((CAMERA_FOV * Math.PI) / 360);
+  const ndcY = (y: number, z: number) => (y - p.position[1]) / ((p.position[2] - z) * t);
+  assert.equal(p.target[1], p.position[1]); // head-on, no tilt
+  assert.ok(ndcY(1.12, 1.06) > -1, "keyboard front edge in view");
+  assert.ok(ndcY(2.12, 0.465) < 0.83, "screen top below HUD bar");
+});
+test("list pose centres the screen again when it must fill the view", () => {
+  assert.equal(monitorListPose(1.2, 0.86).position[1], MONITOR_SCREEN.position[1]);
+});
+test("flight easing starts and ends at rest", () => {
+  assert.equal(easeInOut(0), 0);
+  assert.equal(easeInOut(1), 1);
+  assert.equal(easeInOut(0.5), 0.5);
+  assert.ok(easeInOut(0.05) < 0.01 && easeInOut(0.95) > 0.99);
+});
+test("a huge frame delta after idling advances a flight by at most 50 ms", () => {
+  assert.equal(advanceFlight(0, 12), 0.05);
+  assert.equal(advanceFlight(0.5, 0.016), 0.516);
 });
