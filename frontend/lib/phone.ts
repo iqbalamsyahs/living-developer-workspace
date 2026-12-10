@@ -40,10 +40,12 @@ export function phoneApps(contact?: Contact): PhoneApp[] {
   return apps;
 }
 
-export type PhoneView = "lock" | "home" | "messages" | "mail";
+/** The apps that open on the phone itself. */
+export type PhoneAppId = "messages" | "mail";
 
-export function escapeAction(view: PhoneView): "home" | "exit" {
-  return view === "messages" || view === "mail" ? "home" : "exit";
+/** Whether a drag across the lock screen (px, down is positive) unlocks it. */
+export function isUnlockSwipe(dx: number, dy: number): boolean {
+  return dy <= -60 && -dy > Math.abs(dx);
 }
 
 export function greeting(blurb?: string): string {

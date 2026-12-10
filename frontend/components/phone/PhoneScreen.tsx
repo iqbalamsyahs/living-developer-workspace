@@ -1,13 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { LockOpen1Icon } from "@radix-ui/react-icons";
 import type { Availability, Contact, RawImage } from "@/lib/portfolio";
-import { escapeAction, greeting, phoneApps, phoneSize, type PhoneView } from "@/lib/phone";
-import { zoneLabel } from "@/lib/time";
+import { phoneApps, phoneSize, type PhoneAppId } from "@/lib/phone";
+import { tryFormatLocalDate, zoneLabel } from "@/lib/time";
 import { useLocalTime } from "@/hooks/useLocalTime";
-import { AppTile, appLabel } from "@/components/phone/PhoneIcons";
 import { MailApp, MessagesApp } from "@/components/phone/PhoneApps";
+import { PhoneHome } from "@/components/phone/PhoneHome";
+import { PhoneLock } from "@/components/phone/PhoneLock";
 
 interface PhoneScreenProps {
   name: string;
@@ -21,6 +21,9 @@ interface PhoneScreenProps {
   onExit: () => void;
 }
 
+/** How long home ignores clicks after unlocking: the lock's slide, and the second click of a double-click on Unlock. */
+const UNLOCK_MS = 500;
+
 const measure = () => phoneSize(window.innerWidth, window.innerHeight);
 
 /**
@@ -29,13 +32,34 @@ const measure = () => phoneSize(window.innerWidth, window.innerHeight);
  */
 export function PhoneScreen({ name, contact, availability, photo, ready, visible, onExit }: PhoneScreenProps) {
   const [{ width, height }, setSize] = useState(measure);
-  const [view, setView] = useState<PhoneView>("lock");
+  const [locked, setLocked] = useState(true);
+  /** Home is usable: the lock has slid away. */
+  const [homeReady, setHomeReady] = useState(false);
+  const [app, setApp] = useState<PhoneAppId | null>(null);
   const [sent, setSent] = useState<string[]>([]);
   const rootRef = useRef<HTMLDivElement>(null);
   const zone = availability?.timezone || "Asia/Jakarta";
-  const time = useLocalTime(zone)?.slice(0, 5);
+  const time = useLocalTime(zone)?.slice(0, 5) ?? null;
+  const date = useLocalTime(zone, tryFormatLocalDate);
+  const status = availability?.isAvailable ? availability.statusText || "Available for work" : null;
   const apps = phoneApps(contact);
-  const hasMessages = apps.some((a) => a.kind === "messages");
+  const lastApp = useRef<PhoneAppId | null>(null);
+
+  const open = (id: PhoneAppId) => {
+    lastApp.current = id;
+    setLocked(false);
+    setApp(id);
+  };
+  const goHome = () => {
+    setLocked(false);
+    setApp(null);
+  };
+
+  useEffect(() => {
+    if (locked) return;
+    const id = setTimeout(() => setHomeReady(true), UNLOCK_MS);
+    return () => clearTimeout(id);
+  }, [locked]);
 
   useEffect(() => {
     const onResize = () => setSize(measure());
@@ -43,16 +67,18 @@ export function PhoneScreen({ name, contact, availability, photo, ready, visible
     return () => window.removeEventListener("resize", onResize);
   }, []);
 
-  // Arriving, and each view after, lands keyboard focus on its main control.
+  // Arriving, and each view after, lands keyboard focus on its main control; closing an app, on its icon.
   useEffect(() => {
-    if (!ready) return;
+    if (!ready || (!app && !locked && !homeReady)) return;
     const root = rootRef.current;
-    (root?.querySelector<HTMLElement>("[data-autofocus]") ?? root)?.focus({ preventScroll: true });
-  }, [view, ready]);
+    const view = root?.querySelector(`[data-view=${app ? "app" : locked ? "lock" : "home"}]`);
+    const icon = !app && lastApp.current ? view?.querySelector<HTMLElement>(`[data-app=${lastApp.current}]`) : null;
+    (icon ?? view?.querySelector<HTMLElement>("[data-autofocus]") ?? root)?.focus({ preventScroll: true });
+  }, [ready, app, locked, homeReady]);
 
   const escRef = useRef(() => {});
   useEffect(() => {
-    escRef.current = () => (escapeAction(view) === "home" ? setView("home") : onExit());
+    escRef.current = () => (app ? setApp(null) : onExit());
   });
   useEffect(() => {
     if (!ready) return;
@@ -70,92 +96,49 @@ export function PhoneScreen({ name, contact, availability, photo, ready, visible
       aria-label="Phone"
       tabIndex={-1}
       inert={!ready}
-      className={`relative flex flex-col overflow-hidden bg-background text-text-primary outline-none transition-opacity ease-in-out motion-reduce:transition-none ${
+      className={`relative overflow-hidden bg-background text-text-primary outline-none transition-opacity ease-in-out motion-reduce:transition-none ${
         visible ? "opacity-100 delay-600 duration-450 starting:opacity-0" : "opacity-0 duration-350"
       }`}
       // Rounded like the modelled glass (0.016 on 0.148, PHONE_SCREEN in lib/room.ts).
       style={{ width, height, borderRadius: (width * 0.016) / 0.148 }}
     >
-      <div className="flex shrink-0 items-center justify-between px-5 pt-2.5 pb-1 font-mono text-[11px] text-text-secondary">
-        <span>{view === "lock" ? "" : time}</span>
+      <PhoneHome name={name} photo={photo} status={status} apps={apps} inert={!homeReady || app != null} onOpen={open} />
+      <PhoneLock
+        name={name}
+        time={time}
+        date={date}
+        zone={zoneLabel(zone)}
+        status={status}
+        blurb={contact?.blurb}
+        apps={apps}
+        locked={locked}
+        onUnlock={goHome}
+        onOpen={open}
+      />
+      {app && contact?.email && (
+        <div data-view="app" className="absolute inset-0 flex flex-col bg-background pt-8 pb-6">
+          {app === "messages" ? (
+            <MessagesApp
+              name={name}
+              email={contact.email}
+              blurb={contact.blurb}
+              photo={photo}
+              sent={sent}
+              onSent={(text) => setSent((s) => [...s, text])}
+              onBack={goHome}
+            />
+          ) : (
+            <MailApp email={contact.email} onBack={goHome} />
+          )}
+        </div>
+      )}
+
+      <div className="pointer-events-none absolute inset-x-0 top-0 flex items-center justify-between px-5 pt-2.5 font-mono text-[11px] text-text-primary/80">
+        <span>{locked ? "" : time}</span>
         <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-primary" />
       </div>
-
-      <div className="flex min-h-0 flex-1 flex-col">
-        {view === "lock" && (
-          <div className="flex flex-1 flex-col items-center px-5 pt-8">
-            <p className="font-display text-6xl leading-none tabular-nums text-text-primary">{time ?? "--:--"}</p>
-            <p className="mt-2 font-mono text-xs text-text-secondary">{zoneLabel(zone)}</p>
-            {availability?.isAvailable && (
-              <p className="mt-4 flex items-center gap-2 rounded-full border border-line px-3 py-1 text-xs text-text-secondary">
-                <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-primary" />
-                {availability.statusText || "Available for work"}
-              </p>
-            )}
-            {hasMessages && (
-              <button
-                type="button"
-                data-autofocus
-                onClick={() => setView("messages")}
-                className="mt-8 w-full rounded-2xl bg-surface/90 p-3 text-left transition-colors hover:bg-line"
-              >
-                <span className="block font-display text-sm text-text-primary">New message from {name}</span>
-                <span className="mt-0.5 line-clamp-1 block text-xs text-text-secondary">{greeting(contact?.blurb)}</span>
-              </button>
-            )}
-            <button
-              type="button"
-              {...(hasMessages ? {} : { "data-autofocus": true })}
-              onClick={() => setView("home")}
-              className="mt-auto mb-6 flex items-center gap-2 rounded-full border border-line px-4 py-2 text-sm text-text-primary hover:border-primary"
-            >
-              <LockOpen1Icon aria-hidden="true" />
-              Unlock
-            </button>
-          </div>
-        )}
-
-        {view === "home" && (
-          <ul className="grid grid-cols-4 content-start gap-x-3 gap-y-5 px-5 pt-6">
-            {apps.map((app, i) => {
-              const label = appLabel(app);
-              const body = (
-                <>
-                  <AppTile app={app} />
-                  <span className="truncate text-[11px] text-text-secondary">{label}</span>
-                </>
-              );
-              const cls = "flex w-full flex-col items-center gap-1.5 rounded-lg focus-visible:outline-2 focus-visible:outline-primary";
-              return (
-                <li key={app.kind === "social" ? app.url : app.kind}>
-                  {app.kind === "social" ? (
-                    <a href={app.url} target="_blank" rel="noopener noreferrer" className={cls} {...(i === 0 ? { "data-autofocus": true } : {})}>
-                      {body}
-                    </a>
-                  ) : (
-                    <button type="button" onClick={() => setView(app.kind)} className={cls} {...(i === 0 ? { "data-autofocus": true } : {})}>
-                      {body}
-                    </button>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        )}
-
-        {view === "messages" && contact?.email && (
-          <MessagesApp name={name} email={contact.email} blurb={contact.blurb}
-            photo={photo}
-            sent={sent}
-            onSent={(text) => setSent((s) => [...s, text])}
-            onBack={() => setView("home")}
-          />
-        )}
-        {view === "mail" && contact?.email && <MailApp email={contact.email} onBack={() => setView("home")} />}
-      </div>
-
-      <button type="button" aria-label="Home" onClick={() => setView("home")} className="flex shrink-0 justify-center py-2.5">
-        <span aria-hidden="true" className="h-1 w-24 rounded-full bg-text-secondary/60" />
+      <button type="button" aria-label="Home" onClick={goHome} className="absolute bottom-0 left-1/2 -translate-x-1/2 px-4 py-2.5">
+        <span aria-hidden="true" className="block h-1 w-24 rounded-full bg-text-primary/60" />
       </button>
     </div>
   );

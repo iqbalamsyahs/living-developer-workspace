@@ -1,10 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  escapeAction,
   GREETING_FALLBACK,
   greeting,
   heldPhonePosition,
+  isUnlockSwipe,
   MAILTO_MAX,
   mailtoFits,
   mailtoHref,
@@ -37,13 +37,6 @@ test("phoneApps lists messages and mail only with an email, then socials with a 
     ],
   });
   assert.deepEqual(full.map((a) => a.kind), ["messages", "mail", "social", "social"]);
-});
-
-test("escapeAction leaves an app for home, and home or lock for the room", () => {
-  assert.equal(escapeAction("lock"), "exit");
-  assert.equal(escapeAction("home"), "exit");
-  assert.equal(escapeAction("messages"), "home");
-  assert.equal(escapeAction("mail"), "home");
 });
 
 test("greeting trims the blurb and falls back when empty", () => {
@@ -100,3 +93,10 @@ for (const [vw, vh] of [[768, 1400], [800, 700], [1366, 625], [1366, 768], [1440
     assert.ok(Math.abs(width - height * PHONE_ASPECT) <= 1);
   });
 }
+
+test("isUnlockSwipe needs a clear upward drag", () => {
+  assert.equal(isUnlockSwipe(10, -60), true);
+  assert.equal(isUnlockSwipe(0, -59), false);
+  assert.equal(isUnlockSwipe(90, -60), false); // sideways
+  assert.equal(isUnlockSwipe(0, 120), false);
+});
