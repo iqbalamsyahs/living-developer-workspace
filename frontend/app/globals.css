@@ -101,31 +101,3 @@ dialog::backdrop {
     animation: modal-in 180ms ease-out;
   }
 }
-
-/* Phone screen: wakes from black glass, and goes dark again when put down. */
-@keyframes phone-on {
-  from {
-    opacity: 0;
-    filter: brightness(1.6);
-  }
-  to {
-    opacity: 1;
-    filter: none;
-  }
-}
-
-@keyframes phone-off {
-  to {
-    opacity: 0;
-    filter: brightness(0.3);
-  }
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .phone-on {
-    animation: phone-on 500ms ease-out;
-  }
-  .phone-off {
-    animation: phone-off 220ms ease-in forwards;
-  }
-}

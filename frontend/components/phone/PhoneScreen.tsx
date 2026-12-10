@@ -3,8 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { LockOpen1Icon } from "@radix-ui/react-icons";
 import type { Availability, Contact, RawImage } from "@/lib/portfolio";
-import type { Rect } from "@/lib/desktop";
-import { escapeAction, greeting, phoneApps, phoneRect, type PhoneView } from "@/lib/phone";
+import { escapeAction, greeting, phoneApps, phoneSize, type PhoneView } from "@/lib/phone";
 import { zoneLabel } from "@/lib/time";
 import { useLocalTime } from "@/hooks/useLocalTime";
 import { AppTile, appLabel } from "@/components/phone/PhoneIcons";
@@ -15,19 +14,22 @@ interface PhoneScreenProps {
   contact?: Contact;
   availability?: Availability;
   photo?: RawImage;
+  /** The phone has been lifted into place: the screen can be used. */
+  ready: boolean;
+  /** Lit while the phone is held or on its way up; fades out as it is put down. */
+  visible: boolean;
   onExit: () => void;
 }
 
-const viewportRect = (): Rect => phoneRect(window.innerWidth, window.innerHeight);
+const measure = () => phoneSize(window.innerWidth, window.innerHeight);
 
 /**
- * The held phone's screen as a DOM overlay, placed on the rect the held pose leaves the 3D screen in.
+ * What the 3D phone shows, rendered on its glass by DesktopScene and laid out at its held size so text is 1:1.
  * Every open starts at the lock screen. Owns Esc: an app goes back home, home or lock leaves the phone.
  */
-export function PhoneScreen({ name, contact, availability, photo, onExit }: PhoneScreenProps) {
-  const [rect, setRect] = useState<Rect>(viewportRect);
+export function PhoneScreen({ name, contact, availability, photo, ready, visible, onExit }: PhoneScreenProps) {
+  const [{ width, height }, setSize] = useState(measure);
   const [view, setView] = useState<PhoneView>("lock");
-  const [leaving, setLeaving] = useState(false);
   const [sent, setSent] = useState<string[]>([]);
   const rootRef = useRef<HTMLDivElement>(null);
   const zone = availability?.timezone || "Asia/Jakarta";
@@ -36,33 +38,30 @@ export function PhoneScreen({ name, contact, availability, photo, onExit }: Phon
   const hasMessages = apps.some((a) => a.kind === "messages");
 
   useEffect(() => {
-    const onResize = () => setRect(viewportRect());
+    const onResize = () => setSize(measure());
     window.addEventListener("resize", onResize);
     return () => window.removeEventListener("resize", onResize);
   }, []);
 
-  // Each view lands keyboard focus on its main control.
+  // Arriving, and each view after, lands keyboard focus on its main control.
   useEffect(() => {
+    if (!ready) return;
     const root = rootRef.current;
     (root?.querySelector<HTMLElement>("[data-autofocus]") ?? root)?.focus({ preventScroll: true });
-  }, [view]);
+  }, [view, ready]);
 
-  const exit = () => {
-    if (leaving) return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) onExit();
-    else setLeaving(true);
-  };
   const escRef = useRef(() => {});
   useEffect(() => {
-    escRef.current = () => (escapeAction(view) === "home" ? setView("home") : exit());
+    escRef.current = () => (escapeAction(view) === "home" ? setView("home") : onExit());
   });
   useEffect(() => {
+    if (!ready) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") escRef.current();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [ready]);
 
   return (
     <div
@@ -70,11 +69,11 @@ export function PhoneScreen({ name, contact, availability, photo, onExit }: Phon
       role="region"
       aria-label="Phone"
       tabIndex={-1}
-      onAnimationEnd={(e) => {
-        if (e.animationName === "phone-off") onExit();
-      }}
-      className={`${leaving ? "phone-off pointer-events-none" : "phone-on"} fixed z-20 flex flex-col overflow-hidden bg-background text-text-primary outline-none`}
-      style={{ left: rect.left, top: rect.top, width: rect.width, height: rect.height }}
+      inert={!ready}
+      className={`relative flex flex-col overflow-hidden bg-background text-text-primary outline-none transition-opacity ease-in-out motion-reduce:transition-none ${
+        visible ? "opacity-100 delay-600 duration-450 starting:opacity-0" : "opacity-0 duration-350"
+      }`}
+      style={{ width, height }}
     >
       <div className="flex shrink-0 items-center justify-between px-5 pt-2.5 pb-1 font-mono text-[11px] text-text-secondary">
         <span>{view === "lock" ? "" : time}</span>

@@ -11,19 +11,10 @@ import {
   PHONE_ASPECT,
   PHONE_FILL,
   phoneApps,
-  phoneRect,
   phoneSize,
   shouldBuzz,
   socialName,
 } from "./phone.ts";
-
-test("phoneRect is a centered portrait rect at 80% of the viewport height", () => {
-  const r = phoneRect(1440, 900);
-  assert.equal(r.height, 720);
-  assert.ok(Math.abs(r.width - 720 * PHONE_ASPECT) < 1e-9);
-  assert.equal(r.top, 90);
-  assert.ok(Math.abs(r.left - (1440 - r.width) / 2) < 1e-9);
-});
 
 test("heldPhonePosition sits d along the view direction from the camera", () => {
   assert.deepEqual(heldPhonePosition({ position: [0, 0, 10], target: [0, 0, 0] }, 2), [0, 0, 8]);
@@ -81,14 +72,6 @@ test("shouldBuzz only in overview, with contact, without reduced motion, before 
 test("phoneApps survives a social with no platform from the CMS", () => {
   const apps = phoneApps({ email: "", socials: [{ platform: null as unknown as string, url: "https://a" }] });
   assert.deepEqual(apps, [{ kind: "social", platform: "link", url: "https://a" }]);
-});
-
-test("phoneRect is width-limited on viewports narrower than the phone screen", () => {
-  const r = phoneRect(400, 1000);
-  assert.ok(Math.abs(r.width - 400 * PHONE_FILL) < 1e-9);
-  assert.ok(Math.abs(r.height - r.width / PHONE_ASPECT) < 1e-9);
-  assert.ok(Math.abs(r.top - (1000 - r.height) / 2) < 1e-9);
-  assert.ok(Math.abs(r.left - 40) < 1e-9);
 });
 
 test("mailtoFits rejects messages whose encoded link passes the mail-client limit", () => {

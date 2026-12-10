@@ -26,7 +26,7 @@ const DesktopScene = dynamic(
   { ssr: false },
 );
 
-// z-scale: 3D canvas 0 | monitor screen 5 | HUD overlay + room panel 10 | modal dialog top-layer.
+// z-scale: 3D canvas 0 | monitor and phone screens 5 | HUD overlay + room panel 10 | modal dialog top-layer.
 
 // The toggle that was focused unmounts with its view; land on the new view's heading.
 const focusHeading = () => requestAnimationFrame(() => document.querySelector<HTMLElement>("h1")?.focus());
@@ -69,10 +69,13 @@ export function HomeClient({ portfolio }: HomeClientProps) {
   // The project open on the monitor. It stays open while the camera leaves, until it has arrived elsewhere.
   const [projectId, setProjectId] = useState<string | null>(null);
   const [screenMounted, setScreenMounted] = useState(false);
+  const [phoneMounted, setPhoneMounted] = useState(false);
   if (focus === "showcase" && !screenMounted) setScreenMounted(true);
+  if (focus === "contact" && !phoneMounted) setPhoneMounted(true);
   // Leaving the HUD (resize, toggle) drops whatever was open so it can't resurface later.
-  if (!showHUD && (focus != null || screenMounted)) {
+  if (!showHUD && (focus != null || screenMounted || phoneMounted)) {
     setFocus(null);
+    setPhoneMounted(false);
     setScreenMounted(false);
     setProjectId(null);
   }
@@ -88,6 +91,7 @@ export function HomeClient({ portfolio }: HomeClientProps) {
   }
   const onArrive = useCallback((at: RoomId | null) => {
     setArrived(at);
+    if (at !== "contact") setPhoneMounted(false);
     if (at === "showcase") return;
     setScreenMounted(false);
     setProjectId(null);
@@ -181,10 +185,24 @@ export function HomeClient({ portfolio }: HomeClientProps) {
                 />
               ) : null
             }
+            phoneScreen={
+              phoneMounted ? (
+                <PhoneScreen
+                  name={portfolio.profile.name}
+                  contact={portfolio.profile.contact}
+                  availability={portfolio.profile.availability}
+                  photo={portfolio.profile.photo}
+                  ready={phoneOpen}
+                  visible={onPhone}
+                  onExit={closePanel}
+                />
+              ) : null
+            }
             onSelect={setFocus}
             onBackgroundClick={() => {
-              // Mid-flight the monitor ignores clicks, so a double-click on it lands here: not a wish to leave.
-              if (!onMonitor || monitorReady) closePanel();
+              // Mid-flight the screens ignore clicks, so a double-click on one lands here: not a wish to leave.
+              if ((onMonitor || onPhone) && arrived !== focus) return;
+              closePanel();
             }}
             onContextLost={handleSceneFailure}
             reducedMotion={reducedMotion}
@@ -214,17 +232,7 @@ export function HomeClient({ portfolio }: HomeClientProps) {
               resumeLabel={portfolio.siteConfig.ctas.resume}
               hireMeHref={hireMeHref(portfolio.profile.contact)}
             />
-          ) : onMonitor ? null : onPhone ? (
-            phoneOpen && (
-              <PhoneScreen
-                name={portfolio.profile.name}
-                contact={portfolio.profile.contact}
-                availability={portfolio.profile.availability}
-                photo={portfolio.profile.photo}
-                onExit={closePanel}
-              />
-            )
-          ) : (
+          ) : onMonitor || onPhone ? null : (
             <RoomPanel id={focus} portfolio={portfolio} onClose={closePanel} onOpenItem={setActiveModal} />
           )}
         </>

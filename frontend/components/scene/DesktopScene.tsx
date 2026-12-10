@@ -3,7 +3,7 @@
 import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ElementRef, type ReactNode, type RefObject } from "react";
 import { Canvas, useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import { Html, OrbitControls } from "@react-three/drei";
-import { type Group, MathUtils, Matrix4, type Object3D, Quaternion, Vector3 } from "three";
+import { type Group, Matrix4, type Object3D, Quaternion, Vector3 } from "three";
 import { monitorFills, screenSize } from "@/lib/desktop";
 import {
   CAMERA_FOV,
@@ -26,10 +26,7 @@ import {
   type Vec3,
 } from "@/lib/room";
 import { setLit, useRoomModel } from "./useRoomModel";
-import { BUZZ_EVERY_MS, BUZZ_FOR_MS, heldPhonePosition, PHONE_ASPECT, PHONE_FILL, shouldBuzz } from "@/lib/phone";
-
-const DAMP_LAMBDA = 6;
-const ARRIVE_EPS = 0.005;
+import { BUZZ_EVERY_MS, BUZZ_FOR_MS, heldPhonePosition, PHONE_ASPECT, phoneSize, shouldBuzz } from "@/lib/phone";
 
 interface DesktopSceneProps {
   active: RoomId[];
@@ -39,6 +36,8 @@ interface DesktopSceneProps {
   detail: boolean;
   /** What the monitor shows; null leaves its idle picture. */
   screen: ReactNode;
+  /** What the phone shows; null leaves its idle picture. */
+  phoneScreen: ReactNode;
   onSelect: (id: RoomId) => void;
   onBackgroundClick: () => void;
   /** Called when the WebGL context is lost so the page can fall back to Standard View. */
@@ -67,16 +66,82 @@ interface PhoneProps {
   buzz: boolean;
   /** Called once each time the phone reaches its target: true = held in front of the camera, false = back on the desk. */
   onArrive: (held: boolean) => void;
+  /** What the phone shows; null leaves its idle picture. */
+  screen: ReactNode;
+  portal: RefObject<HTMLDivElement | null>;
 }
 
 const DESK = { position: new Vector3(...PHONE_BODY.position), quaternion: new Quaternion() };
 
-/** Held transform: screen centered in the contact pose's view, facing the camera, long side up, sized by PHONE_FILL. */
-function heldPhone(aspect: number) {
+interface ScreenHtmlProps {
+  portal: RefObject<HTMLDivElement | null>;
+  position: Vec3;
+  rotation?: Vec3;
+  /** Width of the glass in the scene, and of the HTML laid out on it (px). */
+  worldWidth: number;
+  layoutWidth: number;
+  /** True once the glass rests centred and head-on at its layout size. */
+  isFlat?: () => boolean;
+  children: ReactNode;
+}
+
+/** Live HTML stretched over a screen in the room. */
+function ScreenHtml({ portal, position, rotation, worldWidth, layoutWidth, isFlat, children }: ScreenHtmlProps) {
+  const contentRef = useRef<HTMLDivElement>(null);
+  // At rest the 3D matrices cancel out but for rounding, which is enough for Chrome to draw the screen at 1x and
+  // blur it on high-density displays. Put it in the same place without them. Runs after drei's own frame.
+  useFrame(({ size }) => {
+    const content = contentRef.current;
+    const inner = content?.parentElement;
+    const outer = inner?.parentElement;
+    if (!content || !inner || !outer || !isFlat?.()) return;
+    outer.style.transform = "none";
+    inner.style.transform = `translate(${(size.width - content.offsetWidth) / 2}px, ${(size.height - content.offsetHeight) / 2}px)`;
+  });
+  return (
+    <Html
+      ref={contentRef}
+      transform
+      portal={portal as RefObject<HTMLDivElement>}
+      position={position}
+      rotation={rotation}
+      // drei draws 400 / distanceFactor CSS px per world unit.
+      distanceFactor={(400 * worldWidth) / layoutWidth}
+      // drei's overflow:hidden box could still be scrolled by focusing something inside it.
+      wrapperClass="overflow-clip!"
+      zIndexRange={[5, 0]}
+    >
+      {children}
+    </Html>
+  );
+}
+
+const MONITOR_GLASS: Vec3 = [
+  MONITOR_SCREEN.position[0],
+  MONITOR_SCREEN.position[1],
+  MONITOR_SCREEN.position[2] + MONITOR_SCREEN.size[2] / 2,
+];
+
+function MonitorHtml({ portal, children }: Pick<ScreenHtmlProps, "portal" | "children">) {
+  const { width, height } = useThree((s) => s.size);
+  return (
+    <ScreenHtml portal={portal} position={MONITOR_GLASS} worldWidth={MONITOR_SCREEN.size[0]} layoutWidth={screenSize(width, height).width}>
+      {children}
+    </ScreenHtml>
+  );
+}
+
+/** Height of the phone's glass above its pivot, the centre of its body. */
+const PHONE_GLASS_Y = PHONE_SCREEN.position[1] + PHONE_SCREEN.size[1] / 2 - PHONE_BODY.position[1];
+/** How far the phone swings up out of a straight line on its way between the desk and the hand. */
+const PHONE_ARC = 0.12;
+
+/** Held transform: glass centered in the contact pose's view, facing the camera, long side up, sized by phoneSize. */
+function heldPhone(vw: number, vh: number) {
   const h = PHONE_SCREEN.size[2];
-  const d = fitDistance(PHONE_ASPECT * h, h, CAMERA_FOV, aspect, PHONE_FILL);
+  const d = fitDistance(PHONE_ASPECT * h, h, CAMERA_FOV, vw / vh, phoneSize(vw, vh).fill);
   const pose = OBJECTS.contact.camera;
-  const position = new Vector3(...heldPhonePosition(pose, d + PHONE_SCREEN.position[1] - PHONE_BODY.position[1]));
+  const position = new Vector3(...heldPhonePosition(pose, d + PHONE_GLASS_Y));
   // Phone local +y (screen normal) → toward the camera; local −z (top edge) → camera up.
   const toCam = new Vector3(...pose.position).sub(position).normalize();
   const up = new Vector3(0, 1, 0).addScaledVector(toCam, -toCam.y).normalize();
@@ -86,13 +151,15 @@ function heldPhone(aspect: number) {
   return { position, quaternion };
 }
 
-/** The phone, moved as one piece between the desk and the held pose; buzzes on the desk to draw a click. */
-function PhoneRig({ node, lit, focus, reducedMotion, buzz, onArrive }: PhoneProps & { node: Object3D; lit: boolean }) {
+/** The phone, flown as one piece between the desk and the held pose in step with the camera; buzzes on the desk to draw a click. */
+function PhoneRig({ node, lit, focus, reducedMotion, buzz, onArrive, screen, portal }: PhoneProps & { node: Object3D; lit: boolean }) {
   const outer = useRef<Group>(null);
-  const aspect = useThree((s) => s.size.width / s.size.height);
+  const { width, height } = useThree((s) => s.size);
+  const size = phoneSize(width, height);
   const held = focus === "contact";
-  const target = useMemo(() => (held ? heldPhone(aspect) : DESK), [held, aspect]);
-  const arrived = useRef<typeof target | null>(DESK);
+  const target = useMemo(() => (held ? heldPhone(width, height) : DESK), [held, width, height]);
+  const last = useRef({ target: DESK, held: false });
+  const flight = useRef<{ from: typeof DESK; to: typeof DESK; clock: FlightClock } | null>(null);
   const [buzzing, setBuzzing] = useState(false);
   const onArriveRef = useRef(onArrive);
   useEffect(() => {
@@ -102,28 +169,32 @@ function PhoneRig({ node, lit, focus, reducedMotion, buzz, onArrive }: PhoneProp
   useFrame(({ clock, invalidate }, delta) => {
     const g = outer.current;
     if (!g) return;
-    if (arrived.current !== target) {
-      if (reducedMotion) {
-        g.position.copy(target.position);
-        g.quaternion.copy(target.quaternion);
-      } else {
-        g.position.set(
-          MathUtils.damp(g.position.x, target.position.x, DAMP_LAMBDA, delta),
-          MathUtils.damp(g.position.y, target.position.y, DAMP_LAMBDA, delta),
-          MathUtils.damp(g.position.z, target.position.z, DAMP_LAMBDA, delta),
-        );
-        g.quaternion.slerp(target.quaternion, 1 - Math.exp(-DAMP_LAMBDA * delta));
+    if (target !== last.current.target) {
+      // Only the viewport changed: keep a running flight on course, otherwise follow at once.
+      const resized = held === last.current.held;
+      if (resized && flight.current) flight.current.to = target;
+      else {
+        const from = { position: g.position.clone(), quaternion: g.quaternion.clone() };
+        flight.current = { from, to: target, clock: { elapsed: null, duration: resized || reducedMotion ? 0 : FLIGHT_S } };
       }
+      last.current = { target, held };
+    }
+
+    const f = flight.current;
+    if (f) {
       // Picked up mid-buzz: drop the buzz glow, the buzz branch below will not run until it is back on the desk.
       if (buzzing) setBuzzing(false);
-      if (g.position.distanceTo(target.position) < ARRIVE_EPS && g.quaternion.angleTo(target.quaternion) < 0.01) {
-        g.position.copy(target.position);
-        g.quaternion.copy(target.quaternion);
-        arrived.current = target;
-        onArriveRef.current(target !== DESK);
+      const { t, done } = stepFlight(f.clock, delta);
+      g.position.lerpVectors(f.from.position, f.to.position, t);
+      g.quaternion.slerpQuaternions(f.from.quaternion, f.to.quaternion, t);
+      if (done) {
+        flight.current = null;
+        onArriveRef.current(held);
       } else {
-        invalidate();
+        g.position.y += PHONE_ARC * Math.sin(Math.PI * t);
       }
+      // Also on arrival: the screen's HTML follows one frame behind.
+      invalidate();
       return;
     }
 
@@ -145,6 +216,19 @@ function PhoneRig({ node, lit, focus, reducedMotion, buzz, onArrive }: PhoneProp
   return (
     <group ref={outer} position={PHONE_BODY.position}>
       <primitive object={node} />
+      {screen && (
+        <ScreenHtml
+          portal={portal}
+          position={[0, PHONE_GLASS_Y, 0]}
+          rotation={[-Math.PI / 2, 0, 0]}
+          // Scaled by height, the side heldPhone fits; pixel snapping leaves the width a hair off.
+          worldWidth={(PHONE_SCREEN.size[2] * size.width) / size.height}
+          layoutWidth={size.width}
+          isFlat={() => held && flight.current === null}
+        >
+          {screen}
+        </ScreenHtml>
+      )}
     </group>
   );
 }
@@ -317,28 +401,6 @@ function CameraRig({
   return null;
 }
 
-const [SCREEN_W, , SCREEN_D] = MONITOR_SCREEN.size;
-const [SCREEN_X, SCREEN_Y, SCREEN_Z] = MONITOR_SCREEN.position;
-
-/** Live HTML stretched over the monitor's glass. */
-function MonitorHtml({ portal, children }: { portal: RefObject<HTMLDivElement | null>; children: ReactNode }) {
-  const { width, height } = useThree((s) => s.size);
-  return (
-    <Html
-      transform
-      portal={portal as RefObject<HTMLDivElement>}
-      position={[SCREEN_X, SCREEN_Y, SCREEN_Z + SCREEN_D / 2]}
-      // drei draws 400 / distanceFactor CSS px per world unit.
-      distanceFactor={(400 * SCREEN_W) / screenSize(width, height).width}
-      // drei's overflow:hidden box could still be scrolled by focusing something inside it.
-      wrapperClass="overflow-clip!"
-      zIndexRange={[5, 0]}
-    >
-      {children}
-    </Html>
-  );
-}
-
 /** Pulls a panned target back into the room, moving the camera by the same amount so the view keeps its angle. */
 function keepInRoom(e?: { target: ControlsImpl }) {
   const oc = e?.target;
@@ -396,6 +458,7 @@ export function DesktopScene({
   focus,
   detail,
   screen,
+  phoneScreen,
   onSelect,
   onBackgroundClick,
   onContextLost,
@@ -468,6 +531,8 @@ export function DesktopScene({
                 reducedMotion,
                 buzz: shouldBuzz({ focus, contactActive: active.includes("contact"), reducedMotion, openedOnce: contactOpenedOnce }),
                 onArrive: onPhoneArrive,
+              screen: phoneScreen,
+              portal,
               }}
               onReady={onReady}
             />
@@ -493,7 +558,7 @@ export function DesktopScene({
           />
         </Canvas>
       </div>
-      {/* The monitor's HTML: over the canvas, under the HUD, and outside the aria-hidden canvas wrapper. */}
+      {/* The screens' HTML: over the canvas, under the HUD, and outside the aria-hidden canvas wrapper. */}
       <div ref={portal} className="pointer-events-none fixed inset-0 z-[5]" />
     </>
   );

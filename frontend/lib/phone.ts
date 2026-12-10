@@ -1,8 +1,8 @@
-import { snap, type Rect, type Size } from "./desktop.ts";
+import { snap, type Size } from "./desktop.ts";
 import type { Contact } from "./portfolio";
 import type { CameraPose, RoomId, Vec3 } from "./room";
 
-/** Share of the viewport height the held phone's screen fills; the scene uses the same value. */
+/** Share of the viewport height the held phone's screen fills. */
 export const PHONE_FILL = 0.8;
 /** Screen width / height with the phone held upright (PHONE_SCREEN in lib/room.ts is 0.15 × 0.29). */
 export const PHONE_ASPECT = 0.15 / 0.29;
@@ -12,20 +12,6 @@ export const GREETING_FALLBACK = "Hi! Got a project in mind? Let's talk.";
 
 export const BUZZ_EVERY_MS = 25000;
 export const BUZZ_FOR_MS = 600;
-
-/**
- * Where the screen overlay sits: centered, portrait, filling PHONE_FILL of the limiting axis (as fitDistance frames
- * the 3D phone). Narrow enough that it never reaches the HUD bar or nav column.
- */
-export function phoneRect(vw: number, vh: number): Rect {
-  let height = vh * PHONE_FILL;
-  let width = height * PHONE_ASPECT;
-  if (width > vw * PHONE_FILL) {
-    width = vw * PHONE_FILL;
-    height = width / PHONE_ASPECT;
-  }
-  return { left: (vw - width) / 2, top: (vh - height) / 2, width, height };
-}
 
 /**
  * Size (px) of the held phone's screen, snapped to whole pixels so its text stays sharp, and the share of the limiting
