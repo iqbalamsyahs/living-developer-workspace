@@ -7,6 +7,7 @@ import {
   countByCategory,
   filterProjects,
   growFrom,
+  growStart,
   initials,
   listFontPx,
   monitorFills,
@@ -66,4 +67,14 @@ for (const [vw, vh] of [[768, 600], [800, 700], [1365, 767], [1366, 768], [1440,
 test("growFrom maps the full screen onto the cover, in percentages so camera scale cancels out", () => {
   const screen = { left: 100, top: 50, width: 1000, height: 500 };
   assert.equal(growFrom({ left: 300, top: 150, width: 250, height: 125 }, screen), "translate(20%, 20%) scale(0.25, 0.25)");
+});
+
+test("a project shrinks into its thumbnail, or fades when the thumbnail is out of view", () => {
+  const screen = { left: 0, top: 0, width: 1000, height: 500 };
+  const list = { left: 0, top: 50, width: 1000, height: 450 };
+  const cover = (top: number) => ({ left: 0, top, width: 250, height: 125 });
+  assert.deepEqual(growStart(cover(480), list, screen), { transform: growFrom(cover(480), screen) }); // partly visible
+  assert.deepEqual(growStart(cover(520), list, screen), { opacity: 0 }); // below the list
+  assert.deepEqual(growStart(cover(-80), list, screen), { opacity: 0 }); // scrolled up under the filter bar
+  assert.deepEqual(growStart(null, list, screen), { opacity: 0 });
 });

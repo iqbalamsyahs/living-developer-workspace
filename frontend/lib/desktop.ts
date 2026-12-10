@@ -90,3 +90,9 @@ export function growFrom(cover: Rect, screen: Rect): string {
   const y = ((cover.top - screen.top) / screen.height) * 100;
   return `translate(${x}%, ${y}%) scale(${cover.width / screen.width}, ${cover.height / screen.height})`;
 }
+
+/** Where a project's page grows from and shrinks to: its cover in the list's visible area `view`, else a plain fade. */
+export function growStart(cover: Rect | null, view: Rect, screen: Rect): { transform: string } | { opacity: number } {
+  const visible = cover && cover.top < view.top + view.height && cover.top + cover.height > view.top;
+  return visible ? { transform: growFrom(cover, screen) } : { opacity: 0 };
+}

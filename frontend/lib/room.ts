@@ -182,7 +182,8 @@ const poster = fromSketch(0, 4.0, 2.0, 0.04, 1.2, 1.4, "#1c1a22", WOOD);
 export const PHONE_BODY = fromSketch(1.25, 1.0, 1.12, 0.18, 0.32, 0.015, "#111111", PLASTIC);
 export const PHONE_SCREEN = fromSketch(1.265, 1.015, 1.135, 0.15, 0.29, 0.002, "#1f2c4a", GLOW);
 
-export const OBJECTS: Record<RoomId, { boxes: Box[]; camera: CameraPose }> = {
+/** The monitor has no fixed pose: its poses follow the viewport (monitorListPose, screenFacingPose). */
+export const OBJECTS: { showcase: { boxes: Box[] } } & Record<Exclude<RoomId, "showcase">, { boxes: Box[]; camera: CameraPose }> = {
   about: {
     boxes: [
       bedFrame,
@@ -211,8 +212,6 @@ export const OBJECTS: Record<RoomId, { boxes: Box[]; camera: CameraPose }> = {
       ), // code lines
       fromSketch(2.58, 0.4451, 1.462, 0.025, 0.004, 0.012, "#7cf0a8", GLOW), // power LED
     ],
-    // Target shifted along screen-right so the monitor sits left of the HUD nav column and the room panel.
-    camera: cameraFor([MONITOR_SCREEN.position[0] + 0.2, MONITOR_SCREEN.position[1], MONITOR_SCREEN.position[2] - 0.17], [2.2, 1, 2.6]),
   },
   stack: {
     boxes: [

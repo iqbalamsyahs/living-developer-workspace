@@ -42,7 +42,7 @@ test("clampTarget keeps the orbit target inside the room", () => {
 });
 
 test("every pose looks from the open side and overview obeys the orbit limits", () => {
-  for (const pose of [OVERVIEW, ...Object.values(OBJECTS).map((o) => o.camera)]) {
+  for (const pose of [OVERVIEW, ...Object.values(OBJECTS).flatMap((o) => ("camera" in o ? [o.camera] : []))]) {
     assert.ok(pose.position[0] > pose.target[0] && pose.position[2] > pose.target[2], "camera on +x/+z side");
     assert.ok(pose.position[1] > 0, "camera above floor");
   }
