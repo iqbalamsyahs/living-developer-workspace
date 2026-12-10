@@ -78,7 +78,9 @@ export function HomeClient({ portfolio }: HomeClientProps) {
   }
   // Where the camera last finished flying to; the monitor and the phone wait for their own arrival.
   const [arrived, setArrived] = useState<RoomId | null>(null);
-  const destination = `${focus}:${projectId != null}`;
+  const onMonitor = focus === "showcase";
+  const reading = onMonitor && projectId != null;
+  const destination = `${focus}:${reading}`;
   const [prevDestination, setPrevDestination] = useState(destination);
   if (destination !== prevDestination) {
     setPrevDestination(destination);
@@ -90,7 +92,6 @@ export function HomeClient({ portfolio }: HomeClientProps) {
     setScreenMounted(false);
     setProjectId(null);
   }, []);
-  const onMonitor = focus === "showcase";
   const monitorReady = onMonitor && arrived === "showcase";
   const onPhone = focus === "contact";
   const phoneOpen = onPhone && arrived === "contact";
@@ -131,12 +132,12 @@ export function HomeClient({ portfolio }: HomeClientProps) {
     if (focus == null || phoneOpen || activeModal != null) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
-      if (onMonitor && projectId != null) setProjectId(null);
+      if (reading) setProjectId(null);
       else closePanel();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [focus, onMonitor, projectId, phoneOpen, activeModal, closePanel]);
+  }, [focus, reading, phoneOpen, activeModal, closePanel]);
   const resume = resumeHref({ resumeFileUrl: portfolio.profile.resumeFileUrl });
 
   const activeContent = activeModal ? portfolio.items[activeModal] : undefined;
@@ -166,13 +167,14 @@ export function HomeClient({ portfolio }: HomeClientProps) {
             active={active}
             labels={ROOM_LABELS}
             focus={focus}
-            detail={projectId != null}
+            detail={reading}
             screen={
               screenMounted ? (
                 <MonitorScreen
                   projects={portfolio.projects}
                   projectId={projectId}
                   ready={monitorReady}
+                  visible={onMonitor}
                   onOpen={setProjectId}
                   onBack={() => setProjectId(null)}
                   onExit={closePanel}
@@ -184,7 +186,7 @@ export function HomeClient({ portfolio }: HomeClientProps) {
             onContextLost={handleSceneFailure}
             reducedMotion={reducedMotion}
             onArrive={onArrive}
-            paused={phoneOpen || (monitorReady && projectId != null)}
+            paused={phoneOpen || (monitorReady && reading)}
             contactOpenedOnce={contactOpenedOnce}
             onReady={() => setSceneReady(true)}
           />

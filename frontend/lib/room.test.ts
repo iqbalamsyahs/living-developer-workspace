@@ -88,7 +88,8 @@ test("flight easing starts and ends at rest", () => {
   assert.equal(easeInOut(0.5), 0.5);
   assert.ok(easeInOut(0.05) < 0.01 && easeInOut(0.95) > 0.99);
 });
-test("a huge frame delta after idling advances a flight by at most 50 ms", () => {
-  assert.equal(advanceFlight(0, 12), 0.05);
-  assert.equal(advanceFlight(0.5, 0.016), 0.516);
+test("flight clock: idle time before the first frame is ignored, slow frames keep real time", () => {
+  assert.equal(advanceFlight(null, 12), 0);
+  assert.equal(advanceFlight(0.5, 0.2), 0.7);
+  assert.equal(advanceFlight(0.5, 12), 0.75);
 });

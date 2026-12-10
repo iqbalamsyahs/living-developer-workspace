@@ -6,9 +6,13 @@ import { Html, OrbitControls } from "@react-three/drei";
 import { type Group, MathUtils, Matrix4, type Object3D, Quaternion, Vector3 } from "three";
 import { monitorFills, screenSize } from "@/lib/desktop";
 import {
+  advanceFlight,
   CAMERA_FOV,
   clampTarget,
+  DETAIL_FLIGHT_S,
+  easeInOut,
   fitDistance,
+  FLIGHT_S,
   monitorListPose,
   MONITOR_SCREEN,
   OBJECTS,
@@ -230,8 +234,8 @@ function RoomObject({
 }
 
 /**
- * Flies the camera between the overview and each object pose with damped
- * easing. The pose change is detected inside useFrame so OrbitControls is
+ * Flies the camera between the overview and each object pose, easing in and
+ * out; a flight redirected midway sets off from wherever it is. The pose change is detected inside useFrame so OrbitControls is
  * disabled on the same frame the flight starts (no fight with update()).
  * Controls come back only once the camera has arrived at the overview.
  */
@@ -259,8 +263,15 @@ function CameraRig({
     onArriveRef.current = onArrive;
   }, [onArrive]);
 
-  const prevPose = useRef(OVERVIEW);
-  const anim = useRef<{ to: Vector3; toTarget: Vector3 } | null>(null);
+  const last = useRef({ pose: OVERVIEW, focus: null as RoomId | null, detail: false });
+  const flight = useRef<{
+    from: Vector3;
+    fromTarget: Vector3;
+    to: Vector3;
+    toTarget: Vector3;
+    elapsed: number | null;
+    duration: number;
+  } | null>(null);
   const reducedRef = useRef(reducedMotion);
   useEffect(() => {
     reducedRef.current = reducedMotion;
@@ -270,36 +281,35 @@ function CameraRig({
     const controls = c as ControlsImpl | null;
     if (!controls) return;
 
-    if (pose !== prevPose.current) {
-      prevPose.current = pose;
-      anim.current = { to: new Vector3(...pose.position), toTarget: new Vector3(...pose.target) };
+    const prev = last.current;
+    if (pose !== prev.pose) {
+      const to = new Vector3(...pose.position);
+      const toTarget = new Vector3(...pose.target);
+      // Only the viewport changed: keep a running flight on course, otherwise follow at once.
+      const resized = focus === prev.focus && detail === prev.detail;
+      if (resized && flight.current) {
+        Object.assign(flight.current, { to, toTarget });
+      } else {
+        const hop = focus === "showcase" && prev.focus === "showcase";
+        const duration = resized || reducedRef.current ? 0 : hop ? DETAIL_FLIGHT_S : FLIGHT_S;
+        flight.current = { from: camera.position.clone(), fromTarget: controls.target.clone(), to, toTarget, elapsed: null, duration };
+      }
+      last.current = { pose, focus, detail };
       controls.enabled = false;
     }
 
-    const a = anim.current;
-    if (!a) return;
-    const pos = camera.position;
-    const target = controls.target;
-    if (reducedRef.current) {
-      pos.copy(a.to);
-      target.copy(a.toTarget);
-    }
-    pos.set(
-      MathUtils.damp(pos.x, a.to.x, DAMP_LAMBDA, delta),
-      MathUtils.damp(pos.y, a.to.y, DAMP_LAMBDA, delta),
-      MathUtils.damp(pos.z, a.to.z, DAMP_LAMBDA, delta),
-    );
-    target.set(
-      MathUtils.damp(target.x, a.toTarget.x, DAMP_LAMBDA, delta),
-      MathUtils.damp(target.y, a.toTarget.y, DAMP_LAMBDA, delta),
-      MathUtils.damp(target.z, a.toTarget.z, DAMP_LAMBDA, delta),
-    );
-    camera.lookAt(target);
+    const f = flight.current;
+    if (!f) return;
+    const elapsed = advanceFlight(f.elapsed, delta);
+    f.elapsed = elapsed;
+    const done = elapsed >= f.duration;
+    const t = done ? 1 : easeInOut(elapsed / f.duration);
+    camera.position.lerpVectors(f.from, f.to, t);
+    controls.target.lerpVectors(f.fromTarget, f.toTarget, t);
+    camera.lookAt(controls.target);
 
-    if (pos.distanceTo(a.to) < ARRIVE_EPS && target.distanceTo(a.toTarget) < ARRIVE_EPS) {
-      pos.copy(a.to);
-      target.copy(a.toTarget);
-      anim.current = null;
+    if (done) {
+      flight.current = null;
       controls.enabled = focus === null;
       onArriveRef.current?.(focus);
     } else {

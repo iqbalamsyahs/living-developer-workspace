@@ -298,9 +298,12 @@ export function easeInOut(t: number): number {
   return t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2;
 }
 
-/** Flight clock: the first frame after the canvas idled carries a huge delta, which must not skip the flight. */
-export function advanceFlight(elapsed: number, delta: number): number {
-  return elapsed + Math.min(delta, 0.05);
+/**
+ * Seconds into a flight after a frame of `delta`. The first frame (`elapsed` null) also carries the time the canvas
+ * idled before it, so it only starts the clock; the cap covers a tab hidden mid-flight.
+ */
+export function advanceFlight(elapsed: number | null, delta: number): number {
+  return elapsed === null ? 0 : elapsed + Math.min(delta, 0.25);
 }
 
 export const OVERVIEW: CameraPose = { position: [13, 9.5, 13], target: [3, 1.2, 3] };
