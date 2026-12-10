@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { monitorFills } from "./desktop.ts";
 import { buildPortfolio } from "./portfolio.ts";
 import { activeRoomIds, advanceFlight, CAMERA_FOV, clampTarget, easeInOut, monitorListPose, fitDistance, fromSketch, MONITOR_SCREEN, OBJECTS, ORBIT_LIMITS, OVERVIEW, ROOM_ORDER, screenFacingPose } from "./room.ts";
 
@@ -72,7 +73,7 @@ test("fitDistance frames a portrait phone screen by its height", () => {
 });
 
 test("list pose on 16:9 shows the whole keyboard and clears the HUD bar", () => {
-  const p = monitorListPose(16 / 9, 0.48);
+  const p = monitorListPose(16 / 9, 0.48, 900);
   const t = Math.tan((CAMERA_FOV * Math.PI) / 360);
   const ndcY = (y: number, z: number) => (y - p.position[1]) / ((p.position[2] - z) * t);
   assert.equal(p.target[1], p.position[1]); // head-on, no tilt
@@ -80,7 +81,7 @@ test("list pose on 16:9 shows the whole keyboard and clears the HUD bar", () => 
   assert.ok(ndcY(2.12, 0.465) < 0.83, "screen top below HUD bar");
 });
 test("list pose centres the screen again when it must fill the view", () => {
-  assert.equal(monitorListPose(1.2, 0.86).position[1], MONITOR_SCREEN.position[1]);
+  assert.equal(monitorListPose(1.2, 0.86, 900).position[1], MONITOR_SCREEN.position[1]);
 });
 test("flight easing starts and ends at rest", () => {
   assert.equal(easeInOut(0), 0);
@@ -93,3 +94,12 @@ test("flight clock: idle time before the first frame is ignored, slow frames kee
   assert.equal(advanceFlight(0.5, 0.2), 0.7);
   assert.equal(advanceFlight(0.5, 12), 0.75);
 });
+
+for (const [vw, vh] of [[1366, 625], [1280, 580], [1366, 768]]) {
+  test(`list pose keeps the screen below the HUD bar at ${vw}x${vh}`, () => {
+    const p = monitorListPose(vw / vh, monitorFills(vw, vh).list, vh);
+    const t = Math.tan((CAMERA_FOV * Math.PI) / 360);
+    const ndc = (2.12 - p.position[1]) / ((p.position[2] - 0.465) * t);
+    assert.ok(((1 - ndc) / 2) * vh >= 72 - 1e-6);
+  });
+}

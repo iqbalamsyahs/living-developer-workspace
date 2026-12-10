@@ -256,7 +256,7 @@ function CameraRig({
     if (focus !== "showcase") return focus ? OBJECTS[focus].camera : OVERVIEW;
     const fills = monitorFills(width, height);
     const aspect = width / height;
-    return detail ? screenFacingPose(MONITOR_SCREEN, CAMERA_FOV, aspect, fills.detail) : monitorListPose(aspect, fills.list);
+    return detail ? screenFacingPose(MONITOR_SCREEN, CAMERA_FOV, aspect, fills.detail) : monitorListPose(aspect, fills.list, height);
   }, [focus, detail, width, height]);
   const onArriveRef = useRef(onArrive);
   useEffect(() => {

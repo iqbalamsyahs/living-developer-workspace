@@ -278,15 +278,21 @@ export function screenFacingPose(screen: Box, fovDeg: number, aspect: number, fi
   return { position: [x, y, z + depth / 2 + d], target: screen.position };
 }
 
+/** Height (px) at the top of the viewport that the HUD bar takes. */
+const HUD_CLEARANCE = 72;
+
 /**
  * Monitor pose for browsing the project list: head-on, with the camera lowered so the desk and keyboard
- * show under the screen. The closer the screen fills the view, the less it is lowered.
+ * show under the screen. Lowered less the more the screen fills the view, and never so far that the screen slides
+ * up under the HUD bar (`vh` is the viewport height in px).
  */
-export function monitorListPose(aspect: number, fill: number): CameraPose {
+export function monitorListPose(aspect: number, fill: number, vh: number): CameraPose {
   const [w, h, depth] = MONITOR_SCREEN.size;
   const [x, y, z] = MONITOR_SCREEN.position;
   const d = fitDistance(w, h, CAMERA_FOV, Math.min(aspect, 16 / 9), fill);
-  const eye = y - (0.23 * Math.max(0, 0.86 - fill)) / 0.38;
+  const viewH = 2 * d * Math.tan((CAMERA_FOV * Math.PI) / 360);
+  const spareAbove = (viewH - h) / 2 - (HUD_CLEARANCE / vh) * viewH;
+  const eye = y - Math.max(0, Math.min((0.23 * (0.86 - fill)) / 0.38, spareAbove));
   return { position: [x, eye, z + depth / 2 + d], target: [x, eye, z] };
 }
 

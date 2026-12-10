@@ -182,7 +182,10 @@ export function HomeClient({ portfolio }: HomeClientProps) {
               ) : null
             }
             onSelect={setFocus}
-            onBackgroundClick={closePanel}
+            onBackgroundClick={() => {
+              // Mid-flight the monitor ignores clicks, so a double-click on it lands here: not a wish to leave.
+              if (!onMonitor || monitorReady) closePanel();
+            }}
             onContextLost={handleSceneFailure}
             reducedMotion={reducedMotion}
             onArrive={onArrive}
