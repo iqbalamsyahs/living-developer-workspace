@@ -83,3 +83,10 @@ export function monitorFills(vw: number, vh: number): { list: number; detail: nu
 export function listFontPx(vw: number, vh: number): number {
   return (LIST_TEXT * screenSize(vw, vh).width) / (monitorFills(vw, vh).list * listBase(vw, vh));
 }
+
+/** CSS transform (origin top left) shrinking a layer that fills `screen` onto `cover`; both measured on screen. */
+export function growFrom(cover: Rect, screen: Rect): string {
+  const x = ((cover.left - screen.left) / screen.width) * 100;
+  const y = ((cover.top - screen.top) / screen.height) * 100;
+  return `translate(${x}%, ${y}%) scale(${cover.width / screen.width}, ${cover.height / screen.height})`;
+}

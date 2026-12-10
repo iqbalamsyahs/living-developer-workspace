@@ -6,6 +6,7 @@ import {
   CONTEXT_LABELS,
   countByCategory,
   filterProjects,
+  growFrom,
   initials,
   listFontPx,
   monitorFills,
@@ -61,3 +62,8 @@ for (const [vw, vh] of [[768, 600], [800, 700], [1365, 767], [1366, 768], [1440,
     assert.ok(listFontPx(vw, vh) * (listWidth / size.width) >= 13 - 1e-9);
   });
 }
+
+test("growFrom maps the full screen onto the cover, in percentages so camera scale cancels out", () => {
+  const screen = { left: 100, top: 50, width: 1000, height: 500 };
+  assert.equal(growFrom({ left: 300, top: 150, width: 250, height: 125 }, screen), "translate(20%, 20%) scale(0.25, 0.25)");
+});

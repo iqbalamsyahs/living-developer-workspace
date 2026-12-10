@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { ContentItem } from "@/lib/portfolio";
 import { listFontPx, screenSize } from "@/lib/desktop";
-import { ProjectPage } from "@/components/desktop/ProjectPage";
+import { ProjectLayer } from "@/components/desktop/ProjectLayer";
 import { ProjectsApp } from "@/components/desktop/ProjectsApp";
 
 interface MonitorScreenProps {
@@ -32,7 +32,10 @@ export function MonitorScreen({ projects, projectId, ready, visible, onOpen, onB
   const [{ width, height, fontSize }, setSize] = useState(measure);
   const rootRef = useRef<HTMLDivElement>(null);
   const lastOpened = useRef<string | null>(null);
-  const project = projects.find((p) => p.id === projectId);
+  // The project on screen: outlives `projectId` while it shrinks back into the list.
+  const [shownId, setShownId] = useState(projectId);
+  if (projectId && shownId !== projectId) setShownId(projectId);
+  const shown = projects.find((p) => p.id === shownId);
 
   useEffect(() => {
     const onResize = () => setSize(measure());
@@ -65,13 +68,17 @@ export function MonitorScreen({ projects, projectId, ready, visible, onOpen, onB
       }`}
       style={{ width, height }}
     >
-      <div className="h-full" inert={project != null} style={{ fontSize }}>
+      <div className="h-full" inert={projectId != null} style={{ fontSize }}>
         <ProjectsApp projects={projects} onOpen={onOpen} onExit={onExit} />
       </div>
-      {project && (
-        <div className="absolute inset-0">
-          <ProjectPage project={project} onBack={onBack} />
-        </div>
+      {shown && (
+        <ProjectLayer
+          key={shown.id}
+          project={shown}
+          open={projectId != null}
+          onBack={onBack}
+          onClosed={() => setShownId(null)}
+        />
       )}
     </div>
   );
