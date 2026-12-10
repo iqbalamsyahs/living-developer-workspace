@@ -9,7 +9,7 @@ import {
 } from "@radix-ui/react-icons";
 import { socialName, type PhoneApp } from "@/lib/phone";
 
-type Icon = ComponentType<{ className?: string }>;
+type Icon = ComponentType<{ className?: string; preserveAspectRatio?: string }>;
 
 function XLogoIcon({ className }: { className?: string }) {
   return (
@@ -54,6 +54,16 @@ export function AppTile({ app }: { app: PhoneApp }) {
   return (
     <span aria-hidden="true" className={`flex aspect-square w-full items-center justify-center rounded-[22%] ${tile}`}>
       <Glyph className="h-[45%] w-[45%]" />
+    </span>
+  );
+}
+
+/** The tile stretched over an app's screen: squeezed back to a tile's size, it looks like the icon. */
+export function AppCover({ app }: { app: PhoneApp }) {
+  const { icon: Glyph, tile } = appIcon(app);
+  return (
+    <span className={`flex h-full w-full items-center justify-center ${tile}`}>
+      <Glyph preserveAspectRatio="none" className="h-[45%] w-[45%]" />
     </span>
   );
 }

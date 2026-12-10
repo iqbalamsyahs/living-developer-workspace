@@ -6,8 +6,10 @@ import { phoneApps, phoneSize, type PhoneAppId } from "@/lib/phone";
 import { tryFormatLocalDate, zoneLabel } from "@/lib/time";
 import { useLocalTime } from "@/hooks/useLocalTime";
 import { MailApp, MessagesApp } from "@/components/phone/PhoneApps";
+import { AppCover } from "@/components/phone/PhoneIcons";
 import { PhoneHome } from "@/components/phone/PhoneHome";
 import { PhoneLock } from "@/components/phone/PhoneLock";
+import { GrowLayer } from "@/components/ui/GrowLayer";
 
 interface PhoneScreenProps {
   name: string;
@@ -24,6 +26,9 @@ interface PhoneScreenProps {
 /** How long home ignores clicks after unlocking: the lock's slide, and the second click of a double-click on Unlock. */
 const UNLOCK_MS = 500;
 
+/** How long an app takes to grow from its icon (s). */
+const APP_GROW_S = 0.35;
+
 const measure = () => phoneSize(window.innerWidth, window.innerHeight);
 
 /**
@@ -36,6 +41,11 @@ export function PhoneScreen({ name, contact, availability, photo, ready, visible
   /** Home is usable: the lock has slid away. */
   const [homeReady, setHomeReady] = useState(false);
   const [app, setApp] = useState<PhoneAppId | null>(null);
+  /** The open app was opened from the lock screen. */
+  const [fromLock, setFromLock] = useState(false);
+  // The app on screen: outlives `app` while it shrinks back into its icon.
+  const [shown, setShown] = useState(app);
+  if (app && shown !== app) setShown(app);
   const [sent, setSent] = useState<string[]>([]);
   const rootRef = useRef<HTMLDivElement>(null);
   const zone = availability?.timezone || "Asia/Jakarta";
@@ -47,6 +57,7 @@ export function PhoneScreen({ name, contact, availability, photo, ready, visible
 
   const open = (id: PhoneAppId) => {
     lastApp.current = id;
+    setFromLock(locked);
     setLocked(false);
     setApp(id);
   };
@@ -115,22 +126,36 @@ export function PhoneScreen({ name, contact, availability, photo, ready, visible
         onUnlock={goHome}
         onOpen={open}
       />
-      {app && contact?.email && (
-        <div data-view="app" className="absolute inset-0 flex flex-col bg-background pt-8 pb-6">
-          {app === "messages" ? (
-            <MessagesApp
-              name={name}
-              email={contact.email}
-              blurb={contact.blurb}
-              photo={photo}
-              sent={sent}
-              onSent={(text) => setSent((s) => [...s, text])}
-              onBack={goHome}
-            />
-          ) : (
-            <MailApp email={contact.email} onBack={goHome} />
-          )}
-        </div>
+      {shown && contact?.email && (
+        <GrowLayer
+          key={shown}
+          open={app != null}
+          seconds={APP_GROW_S}
+          origin={(layer) =>
+            layer.parentElement?.querySelector(app && fromLock ? `[data-app-lock=${shown}]` : `[data-app=${shown}] > :first-child`) ?? null
+          }
+          view={() => rootRef.current}
+          cover={<AppCover app={{ kind: shown }} />}
+          onClosed={() => setShown(null)}
+          // As round as the glass, in shares of the layer, so it stays round while it grows.
+          className="rounded-[10.8%/5.1%] bg-background"
+        >
+          <div data-view="app" className="flex h-full flex-col pt-8 pb-6">
+            {shown === "messages" ? (
+              <MessagesApp
+                name={name}
+                email={contact.email}
+                blurb={contact.blurb}
+                photo={photo}
+                sent={sent}
+                onSent={(text) => setSent((s) => [...s, text])}
+                onBack={goHome}
+              />
+            ) : (
+              <MailApp email={contact.email} onBack={goHome} />
+            )}
+          </div>
+        </GrowLayer>
       )}
 
       <div className="pointer-events-none absolute inset-x-0 top-0 flex items-center justify-between px-5 pt-2.5 font-mono text-[11px] text-text-primary/80">
