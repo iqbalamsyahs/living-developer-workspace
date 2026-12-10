@@ -6,11 +6,9 @@ import { Html, OrbitControls } from "@react-three/drei";
 import { type Group, MathUtils, Matrix4, type Object3D, Quaternion, Vector3 } from "three";
 import { monitorFills, screenSize } from "@/lib/desktop";
 import {
-  advanceFlight,
   CAMERA_FOV,
   clampTarget,
   DETAIL_FLIGHT_S,
-  easeInOut,
   fitDistance,
   FLIGHT_S,
   monitorListPose,
@@ -22,6 +20,8 @@ import {
   PHONE_SCREEN,
   ROOM_ORDER,
   screenFacingPose,
+  stepFlight,
+  type FlightClock,
   type RoomId,
   type Vec3,
 } from "@/lib/room";
@@ -269,8 +269,7 @@ function CameraRig({
     fromTarget: Vector3;
     to: Vector3;
     toTarget: Vector3;
-    elapsed: number | null;
-    duration: number;
+    clock: FlightClock;
   } | null>(null);
   const reducedRef = useRef(reducedMotion);
   useEffect(() => {
@@ -292,7 +291,7 @@ function CameraRig({
       } else {
         const hop = focus === "showcase" && prev.focus === "showcase";
         const duration = resized || reducedRef.current ? 0 : hop ? DETAIL_FLIGHT_S : FLIGHT_S;
-        flight.current = { from: camera.position.clone(), fromTarget: controls.target.clone(), to, toTarget, elapsed: null, duration };
+        flight.current = { from: camera.position.clone(), fromTarget: controls.target.clone(), to, toTarget, clock: { elapsed: null, duration } };
       }
       last.current = { pose, focus, detail };
       controls.enabled = false;
@@ -300,10 +299,7 @@ function CameraRig({
 
     const f = flight.current;
     if (!f) return;
-    const elapsed = advanceFlight(f.elapsed, delta);
-    f.elapsed = elapsed;
-    const done = elapsed >= f.duration;
-    const t = done ? 1 : easeInOut(elapsed / f.duration);
+    const { t, done } = stepFlight(f.clock, delta);
     camera.position.lerpVectors(f.from, f.to, t);
     controls.target.lerpVectors(f.fromTarget, f.toTarget, t);
     camera.lookAt(controls.target);

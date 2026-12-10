@@ -12,6 +12,7 @@ import {
   PHONE_FILL,
   phoneApps,
   phoneRect,
+  phoneSize,
   shouldBuzz,
   socialName,
 } from "./phone.ts";
@@ -105,3 +106,14 @@ test("socialName uses brand spelling, else capitalizes", () => {
   assert.equal(socialName("mastodon"), "Mastodon");
   assert.equal(socialName("link"), "Link");
 });
+
+for (const [vw, vh] of [[768, 1400], [800, 700], [1366, 625], [1366, 768], [1440, 900], [2560, 1080]]) {
+  test(`held screen is pixel-aligned at about 80% at ${vw}x${vh}`, () => {
+    const { width, height, fill } = phoneSize(vw, vh);
+    const base = Math.min(vh, vw / PHONE_ASPECT);
+    assert.ok(Math.abs(fill - PHONE_FILL) < 0.003);
+    assert.ok(Math.abs(fill * base - height) < 1e-9);
+    assert.ok(Number.isInteger((vw - width) / 2) && Number.isInteger((vh - height) / 2));
+    assert.ok(Math.abs(width - height * PHONE_ASPECT) <= 1);
+  });
+}

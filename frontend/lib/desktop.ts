@@ -61,7 +61,7 @@ const LIST_TEXT = 13;
 const listBase = (vw: number, vh: number) => Math.min(vw, (vh * 16) / 9);
 
 /** The whole number nearest `n` that centres on whole pixels in `span`. */
-const snap = (n: number, span: number) => span - 2 * Math.round((span - n) / 2);
+export const snap = (n: number, span: number) => span - 2 * Math.round((span - n) / 2);
 
 /**
  * Layout size (px) of the monitor's HTML: its on-screen size in the detail pose, so text there is 1:1. Snapped to

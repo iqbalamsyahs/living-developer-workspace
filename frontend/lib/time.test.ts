@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { formatLocalTime } from "./time.ts";
+import { formatLocalTime, tryFormatLocalDate } from "./time.ts";
 
 const instant = new Date("2026-01-01T00:00:00Z");
 
@@ -21,4 +21,11 @@ test("tryFormatLocalTime returns null for an invalid time zone instead of throwi
   assert.equal(tryFormatLocalTime(instant, "WIB"), null);
   assert.equal(tryFormatLocalTime(instant, " "), null);
   assert.equal(tryFormatLocalTime(instant, "Asia/Jakarta"), "07:00:00");
+});
+
+test("tryFormatLocalDate uses the owner's calendar day, null for a bad zone", () => {
+  const d = new Date("2026-12-10T20:00:00Z"); // already Friday in Jakarta
+  assert.equal(tryFormatLocalDate(d, "Asia/Jakarta"), "Fri, 11 Dec");
+  assert.equal(tryFormatLocalDate(d, "America/New_York"), "Thu, 10 Dec");
+  assert.equal(tryFormatLocalDate(d, "Nope/Zone"), null);
 });

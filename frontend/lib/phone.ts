@@ -1,4 +1,4 @@
-import type { Rect } from "./desktop";
+import { snap, type Rect, type Size } from "./desktop.ts";
 import type { Contact } from "./portfolio";
 import type { CameraPose, RoomId, Vec3 } from "./room";
 
@@ -25,6 +25,16 @@ export function phoneRect(vw: number, vh: number): Rect {
     height = width / PHONE_ASPECT;
   }
   return { left: (vw - width) / 2, top: (vh - height) / 2, width, height };
+}
+
+/**
+ * Size (px) of the held phone's screen, snapped to whole pixels so its text stays sharp, and the share of the limiting
+ * viewport axis (`fill`) that makes the camera show it at exactly that size.
+ */
+export function phoneSize(vw: number, vh: number): Size & { fill: number } {
+  const base = Math.min(vh, vw / PHONE_ASPECT);
+  const height = snap(PHONE_FILL * base, vh);
+  return { width: snap(height * PHONE_ASPECT, vw), height, fill: height / base };
 }
 
 /** Point `d` in front of the camera along its view direction. */

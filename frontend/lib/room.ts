@@ -311,6 +311,19 @@ export function advanceFlight(elapsed: number | null, delta: number): number {
   return elapsed === null ? 0 : elapsed + Math.min(delta, 0.25);
 }
 
+export interface FlightClock {
+  /** Seconds flown; null until the first frame. */
+  elapsed: number | null;
+  duration: number;
+}
+
+/** Advances a flight by one frame: `t` is the eased progress, 1 on arrival. */
+export function stepFlight(clock: FlightClock, delta: number): { t: number; done: boolean } {
+  clock.elapsed = advanceFlight(clock.elapsed, delta);
+  const done = clock.elapsed >= clock.duration;
+  return { t: done ? 1 : easeInOut(clock.elapsed / clock.duration), done };
+}
+
 export const OVERVIEW: CameraPose = { position: [13, 9.5, 13], target: [3, 1.2, 3] };
 
 export const ORBIT_LIMITS = {

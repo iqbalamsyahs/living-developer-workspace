@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { monitorFills } from "./desktop.ts";
 import { buildPortfolio } from "./portfolio.ts";
-import { activeRoomIds, advanceFlight, CAMERA_FOV, clampTarget, easeInOut, monitorListPose, fitDistance, fromSketch, MONITOR_SCREEN, OBJECTS, ORBIT_LIMITS, OVERVIEW, ROOM_ORDER, screenFacingPose } from "./room.ts";
+import { activeRoomIds, advanceFlight, CAMERA_FOV, clampTarget, easeInOut, monitorListPose, fitDistance, fromSketch, MONITOR_SCREEN, OBJECTS, ORBIT_LIMITS, OVERVIEW, ROOM_ORDER, screenFacingPose, stepFlight } from "./room.ts";
 
 test("fromSketch maps sketch (x,y floor; z up) to a centered three.js box", () => {
   const b = fromSketch(0, 0, -0.2, 6, 6, 0.2, "#6b4a3a");
@@ -103,3 +103,14 @@ for (const [vw, vh] of [[1366, 625], [1280, 580], [1366, 768]]) {
     assert.ok(((1 - ndc) / 2) * vh >= 72 - 1e-6);
   });
 }
+
+test("stepFlight eases from rest to rest and reports arrival", () => {
+  const clock = { elapsed: null, duration: 1 };
+  assert.deepEqual(stepFlight(clock, 9), { t: 0, done: false });
+  assert.deepEqual(stepFlight(clock, 0.25), { t: easeInOut(0.25), done: false });
+  for (let i = 0; i < 2; i++) stepFlight(clock, 0.25);
+  assert.deepEqual(stepFlight(clock, 0.25), { t: 1, done: true });
+});
+test("a zero-length flight arrives on its first frame", () => {
+  assert.deepEqual(stepFlight({ elapsed: null, duration: 0 }, 0.016), { t: 1, done: true });
+});
