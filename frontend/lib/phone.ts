@@ -4,8 +4,8 @@ import type { CameraPose, RoomId, Vec3 } from "./room";
 
 /** Share of the viewport height the held phone's screen fills. */
 export const PHONE_FILL = 0.8;
-/** Screen width / height with the phone held upright (PHONE_SCREEN in lib/room.ts is 0.15 × 0.29). */
-export const PHONE_ASPECT = 0.15 / 0.29;
+/** Screen width / height with the phone held upright (PHONE_SCREEN in lib/room.ts is 0.148 × 0.313). */
+export const PHONE_ASPECT = 0.148 / 0.313;
 
 export const MAIL_SUBJECT = "Hello from your portfolio";
 export const GREETING_FALLBACK = "Hi! Got a project in mind? Let's talk.";

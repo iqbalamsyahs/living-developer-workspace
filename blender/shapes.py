@@ -69,6 +69,24 @@ def sphere(name, b):
 
 # ---------- organic parts (Box.part) ----------
 
+def slab(name, b):
+    """Flat plate with rounded corners seen from above (a phone)."""
+    d = dims_bl(b["size"])
+    r = min(b["radius"], d.x / 2, d.y / 2)
+    bm = bmesh.new()
+    outline = []
+    for k, (sx, sy) in enumerate([(1, 1), (-1, 1), (-1, -1), (1, -1)]):
+        for i in range(9):
+            a = math.pi / 2 * (k + i / 8)
+            outline.append(bm.verts.new((sx * (d.x / 2 - r) + r * math.cos(a), sy * (d.y / 2 - r) + r * math.sin(a), -d.z / 2)))
+    bmesh.ops.remove_doubles(bm, verts=outline, dist=1e-6)
+    base = bm.faces.new(bm.verts)
+    top = bmesh.ops.extrude_face_region(bm, geom=[base])["geom"]
+    bmesh.ops.translate(bm, vec=(0, 0, d.z), verts=[g for g in top if isinstance(g, bmesh.types.BMVert)])
+    bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
+    return _finish(name, bm, to_bl(b["position"]))
+
+
 def _cube(cuts):
     bm = bmesh.new()
     bmesh.ops.create_cube(bm, size=1)
@@ -182,6 +200,7 @@ PARTS = {
     "shade": shade,
     "leaf": leaf,
     "rug": rug,
+    "slab": slab,
 }
 
 

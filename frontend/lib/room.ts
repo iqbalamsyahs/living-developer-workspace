@@ -19,7 +19,7 @@ export const ROOM_LABELS: Record<RoomId, string> = {
 export type Material = "wood" | "fabric" | "plastic" | "metal" | "glass" | "ceramic";
 export type Shape = "box" | "cylinder" | "sphere";
 /** Tag for the Blender build: these boxes get an organic builder instead of a beveled box. */
-export type Part = "mattress" | "pillow" | "blanket" | "cushion" | "curtain" | "shade" | "leaf" | "rug";
+export type Part = "mattress" | "pillow" | "blanket" | "cushion" | "curtain" | "shade" | "leaf" | "rug" | "slab";
 
 /** A room object in three.js space (y up); `position` is the center, `size` the bounding box. */
 export interface Box {
@@ -30,9 +30,11 @@ export interface Box {
   mat?: Material;
   shape?: Shape;
   part?: Part;
+  /** slab only: corner radius seen from above. */
+  radius?: number;
 }
 
-type BoxOpts = Pick<Box, "glow" | "mat" | "shape" | "part">;
+type BoxOpts = Pick<Box, "glow" | "mat" | "shape" | "part" | "radius">;
 
 /**
  * Converts a design-spec sketch row `[x, y, z, w, d, h]` (x/y on the floor,
@@ -179,8 +181,10 @@ const bookshelfCenter: Vec3 = [5.2, 1.3, 0.45];
 const bedFrame = fromSketch(0.2, 3.2, 0.12, 2, 2.6, 0.25, "#4a3a33", WOOD);
 const pc = fromSketch(3.0, 0.35, 1.12, 0.38, 0.85, 0.82, "#3a3d47", PLASTIC);
 const poster = fromSketch(0, 4.0, 2.0, 0.04, 1.2, 1.4, "#1c1a22", WOOD);
-export const PHONE_BODY = fromSketch(1.25, 1.0, 1.12, 0.18, 0.32, 0.015, "#111111", PLASTIC);
-export const PHONE_SCREEN = fromSketch(1.265, 1.015, 1.135, 0.15, 0.29, 0.002, "#1f2c4a", GLOW);
+// The whole phone is unlit (glow): it is held up to the camera, where baked lamp light would tint it.
+const slab = (radius: number): BoxOpts => ({ glow: true, part: "slab", radius });
+export const PHONE_BODY = fromSketch(1.26, 1.0, 1.12, 0.16, 0.325, 0.013, "#2b2b31", slab(0.022));
+export const PHONE_SCREEN = fromSketch(1.266, 1.006, 1.134, 0.148, 0.313, 0.002, "#1f2c4a", slab(0.016));
 
 /** The monitor has no fixed pose: its poses follow the viewport (monitorListPose, screenFacingPose). */
 export const OBJECTS: { showcase: { boxes: Box[] } } & Record<Exclude<RoomId, "showcase">, { boxes: Box[]; camera: CameraPose }> = {
@@ -254,7 +258,14 @@ export const OBJECTS: { showcase: { boxes: Box[] } } & Record<Exclude<RoomId, "s
   contact: {
     boxes: [
       PHONE_BODY,
+      fromSketch(1.262, 1.002, 1.133, 0.156, 0.321, 0.001, "#08080b", slab(0.02)), // black face
       PHONE_SCREEN,
+      fromSketch(1.4195, 1.09, 1.123, 0.003, 0.045, 0.006, "#3a3d47", GLOW), // power button
+      fromSketch(1.2575, 1.07, 1.123, 0.003, 0.03, 0.006, "#3a3d47", GLOW), // volume up
+      fromSketch(1.2575, 1.107, 1.123, 0.003, 0.03, 0.006, "#3a3d47", GLOW), // volume down
+      fromSketch(1.268, 1.01, 1.117, 0.056, 0.03, 0.003, "#3a3d47", slab(0.012)), // camera bump, sunk in the desk at rest
+      fromSketch(1.274, 1.016, 1.116, 0.018, 0.018, 0.001, "#141418", { glow: true, shape: "cylinder" }), // lens
+      fromSketch(1.3, 1.016, 1.116, 0.018, 0.018, 0.001, "#141418", { glow: true, shape: "cylinder" }), // lens
     ],
     camera: cameraFor(PHONE_BODY.position, [2.0, 1.5, 2.5]),
   },

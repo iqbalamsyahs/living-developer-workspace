@@ -73,7 +73,8 @@ export function PhoneScreen({ name, contact, availability, photo, ready, visible
       className={`relative flex flex-col overflow-hidden bg-background text-text-primary outline-none transition-opacity ease-in-out motion-reduce:transition-none ${
         visible ? "opacity-100 delay-600 duration-450 starting:opacity-0" : "opacity-0 duration-350"
       }`}
-      style={{ width, height }}
+      // Rounded like the modelled glass (0.016 on 0.148, PHONE_SCREEN in lib/room.ts).
+      style={{ width, height, borderRadius: (width * 0.016) / 0.148 }}
     >
       <div className="flex shrink-0 items-center justify-between px-5 pt-2.5 pb-1 font-mono text-[11px] text-text-secondary">
         <span>{view === "lock" ? "" : time}</span>

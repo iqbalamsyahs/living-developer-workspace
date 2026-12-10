@@ -196,7 +196,7 @@ def unwrap(obj):
     bpy.ops.mesh.select_all(action="SELECT")
     # Smart project packs at one texel density by itself. Headless, a separate pack_islands shrinks the
     # layout to ~7% of the atlas, and a large island_margin (applied per island, thousands of them) does too.
-    bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=0.002, scale_to_bounds=True)
+    bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=0.004, scale_to_bounds=True)
     bpy.ops.object.mode_set(mode="OBJECT")
 
 
@@ -383,11 +383,17 @@ def main():
     build(spec)
     lights()
     baked = merge_groups()
+    # The phone gets picked up: baked in, its shadow and bounce would stay behind on the desk.
+    phone = list(bpy.data.objects["contact"].children)
+    for o in phone:
+        o.hide_render = True
     if "--no-bake" not in ARGS:
         room, names = combine(baked)
         unwrap(room)
         bake([room])
         split(room, names)
+    for o in phone:
+        o.hide_render = False
     if "--preview" in ARGS:
         preview()
     export()

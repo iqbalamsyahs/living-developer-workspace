@@ -1,8 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { monitorFills } from "./desktop.ts";
+import { PHONE_ASPECT } from "./phone.ts";
 import { buildPortfolio } from "./portfolio.ts";
-import { activeRoomIds, advanceFlight, CAMERA_FOV, clampTarget, easeInOut, monitorListPose, fitDistance, fromSketch, MONITOR_SCREEN, OBJECTS, ORBIT_LIMITS, OVERVIEW, ROOM_ORDER, screenFacingPose, stepFlight } from "./room.ts";
+import { activeRoomIds, advanceFlight, CAMERA_FOV, clampTarget, easeInOut, monitorListPose, fitDistance, fromSketch, MONITOR_SCREEN, OBJECTS, ORBIT_LIMITS, OVERVIEW, PHONE_BODY, PHONE_SCREEN, ROOM_ORDER, screenFacingPose, stepFlight } from "./room.ts";
 
 test("fromSketch maps sketch (x,y floor; z up) to a centered three.js box", () => {
   const b = fromSketch(0, 0, -0.2, 6, 6, 0.2, "#6b4a3a");
@@ -113,4 +114,11 @@ test("stepFlight eases from rest to rest and reports arrival", () => {
 });
 test("a zero-length flight arrives on its first frame", () => {
   assert.deepEqual(stepFlight({ elapsed: null, duration: 0 }, 0.016), { t: 1, done: true });
+});
+
+test("phone.ts aspect matches the modelled screen, inset evenly in the body", () => {
+  const [w, , d] = PHONE_SCREEN.size;
+  assert.equal(PHONE_SCREEN.radius, 0.016);
+  assert.ok(Math.abs(PHONE_ASPECT - w / d) < 1e-9);
+  assert.ok(Math.abs(PHONE_BODY.size[0] - w - (PHONE_BODY.size[2] - d)) < 1e-9);
 });
