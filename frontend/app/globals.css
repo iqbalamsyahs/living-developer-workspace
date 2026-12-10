@@ -102,20 +102,6 @@ dialog::backdrop {
   }
 }
 
-/* Monitor desktop "boots" after the camera arrives: the screen brightens up from the dark glass. */
-@keyframes desktop-boot {
-  from {
-    opacity: 0;
-    filter: brightness(1.8) saturate(0.4);
-    transform: scale(0.985);
-  }
-  to {
-    opacity: 1;
-    filter: none;
-    transform: none;
-  }
-}
-
 /* Phone screen: wakes from black glass, and goes dark again when put down. */
 @keyframes phone-on {
   from {
@@ -135,21 +121,7 @@ dialog::backdrop {
   }
 }
 
-/* Leaving: the screen dims back to dark glass before the camera flies off. */
-@keyframes desktop-leave {
-  to {
-    opacity: 0;
-    filter: brightness(0.4);
-  }
-}
-
 @media (prefers-reduced-motion: no-preference) {
-  .desktop-boot {
-    animation: desktop-boot 600ms ease-out;
-  }
-  .desktop-leave {
-    animation: desktop-leave 220ms ease-in forwards;
-  }
   .phone-on {
     animation: phone-on 500ms ease-out;
   }

@@ -1,14 +1,15 @@
 "use client";
 
-import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ElementRef } from "react";
+import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ElementRef, type ReactNode, type RefObject } from "react";
 import { Canvas, useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import { Html, OrbitControls } from "@react-three/drei";
 import { type Group, MathUtils, Matrix4, type Object3D, Quaternion, Vector3 } from "three";
-import { MONITOR_FILL } from "@/lib/desktop";
+import { monitorFills, screenSize } from "@/lib/desktop";
 import {
   CAMERA_FOV,
   clampTarget,
   fitDistance,
+  monitorListPose,
   MONITOR_SCREEN,
   OBJECTS,
   ORBIT_LIMITS,
@@ -30,6 +31,10 @@ interface DesktopSceneProps {
   active: RoomId[];
   labels: Record<RoomId, string>;
   focus: RoomId | null;
+  /** The monitor has a project open: the camera moves in to read it. */
+  detail: boolean;
+  /** What the monitor shows; null leaves its idle picture. */
+  screen: ReactNode;
   onSelect: (id: RoomId) => void;
   onBackgroundClick: () => void;
   /** Called when the WebGL context is lost so the page can fall back to Standard View. */
@@ -38,7 +43,7 @@ interface DesktopSceneProps {
   reducedMotion?: boolean;
   /** Called when a camera flight ends, with the focus it arrived at. */
   onArrive?: (focus: RoomId | null) => void;
-  /** Render only on demand (e.g. while the monitor desktop covers the view). */
+  /** Render only on demand (e.g. while the phone or an open project covers the view). */
   paused?: boolean;
   /** The phone was opened once this visit: it stops buzzing on the desk. */
   contactOpenedOnce?: boolean;
@@ -232,24 +237,23 @@ function RoomObject({
  */
 function CameraRig({
   focus,
+  detail,
   reducedMotion,
   onArrive,
 }: {
   focus: RoomId | null;
+  detail: boolean;
   reducedMotion: boolean;
   onArrive?: (focus: RoomId | null) => void;
 }) {
-  const aspect = useThree((s) => s.size.width / s.size.height);
-  // The monitor is framed head-on for the desktop overlay, so its pose follows the viewport aspect.
-  const pose = useMemo(
-    () =>
-      focus === "showcase"
-        ? screenFacingPose(MONITOR_SCREEN, CAMERA_FOV, aspect, MONITOR_FILL)
-        : focus
-          ? OBJECTS[focus].camera
-          : OVERVIEW,
-    [focus, aspect],
-  );
+  const { width, height } = useThree((s) => s.size);
+  // The monitor's poses follow the viewport, so its HTML lands at a readable size.
+  const pose = useMemo(() => {
+    if (focus !== "showcase") return focus ? OBJECTS[focus].camera : OVERVIEW;
+    const fills = monitorFills(width, height);
+    const aspect = width / height;
+    return detail ? screenFacingPose(MONITOR_SCREEN, CAMERA_FOV, aspect, fills.detail) : monitorListPose(aspect, fills.list);
+  }, [focus, detail, width, height]);
   const onArriveRef = useRef(onArrive);
   useEffect(() => {
     onArriveRef.current = onArrive;
@@ -307,6 +311,28 @@ function CameraRig({
   return null;
 }
 
+const [SCREEN_W, , SCREEN_D] = MONITOR_SCREEN.size;
+const [SCREEN_X, SCREEN_Y, SCREEN_Z] = MONITOR_SCREEN.position;
+
+/** Live HTML stretched over the monitor's glass. */
+function MonitorHtml({ portal, children }: { portal: RefObject<HTMLDivElement | null>; children: ReactNode }) {
+  const { width, height } = useThree((s) => s.size);
+  return (
+    <Html
+      transform
+      portal={portal as RefObject<HTMLDivElement>}
+      position={[SCREEN_X, SCREEN_Y, SCREEN_Z + SCREEN_D / 2]}
+      // drei draws 400 / distanceFactor CSS px per world unit.
+      distanceFactor={(400 * SCREEN_W) / screenSize(width, height).width}
+      // drei's overflow:hidden box could still be scrolled by focusing something inside it.
+      wrapperClass="overflow-clip!"
+      zIndexRange={[5, 0]}
+    >
+      {children}
+    </Html>
+  );
+}
+
 /** Pulls a panned target back into the room, moving the camera by the same amount so the view keeps its angle. */
 function keepInRoom(e?: { target: ControlsImpl }) {
   const oc = e?.target;
@@ -362,6 +388,8 @@ export function DesktopScene({
   active,
   labels,
   focus,
+  detail,
+  screen,
   onSelect,
   onBackgroundClick,
   onContextLost,
@@ -394,6 +422,8 @@ export function DesktopScene({
     [onArrive],
   );
 
+  const portal = useRef<HTMLDivElement>(null);
+
   // R3F force-loses the context ~500ms after unmount; that is not a failure.
   const mountedRef = useRef(true);
   useEffect(() => {
@@ -406,53 +436,59 @@ export function DesktopScene({
   }, []);
 
   return (
-    <div aria-hidden className="fixed inset-0 z-0">
-      <Canvas
-        dpr={[1, 2]}
-        frameloop={paused ? "demand" : "always"}
-        flat
-        camera={{ position: OVERVIEW.position, fov: CAMERA_FOV }}
-        onPointerMissed={onBackgroundClick}
-        onCreated={({ gl }) => {
-          gl.domElement.addEventListener("webglcontextlost", () => {
-            if (mountedRef.current) onContextLost?.();
-          });
-        }}
-      >
-        <color attach="background" args={["#0f0d17"]} />
-        <Suspense fallback={null}>
-          <Room
-            active={active}
-            labels={labels}
-            focus={focus}
-            onSelect={onSelect}
-            phone={{
-              focus,
-              reducedMotion,
-              buzz: shouldBuzz({ focus, contactActive: active.includes("contact"), reducedMotion, openedOnce: contactOpenedOnce }),
-              onArrive: onPhoneArrive,
-            }}
-            onReady={onReady}
+    <>
+      <div aria-hidden className="fixed inset-0 z-0">
+        <Canvas
+          dpr={[1, 2]}
+          frameloop={paused ? "demand" : "always"}
+          flat
+          camera={{ position: OVERVIEW.position, fov: CAMERA_FOV }}
+          onPointerMissed={onBackgroundClick}
+          onCreated={({ gl }) => {
+            gl.domElement.addEventListener("webglcontextlost", () => {
+              if (mountedRef.current) onContextLost?.();
+            });
+          }}
+        >
+          <color attach="background" args={["#0f0d17"]} />
+          <Suspense fallback={null}>
+            <Room
+              active={active}
+              labels={labels}
+              focus={focus}
+              onSelect={onSelect}
+              phone={{
+                focus,
+                reducedMotion,
+                buzz: shouldBuzz({ focus, contactActive: active.includes("contact"), reducedMotion, openedOnce: contactOpenedOnce }),
+                onArrive: onPhoneArrive,
+              }}
+              onReady={onReady}
+            />
+          </Suspense>
+
+          {screen && <MonitorHtml portal={portal}>{screen}</MonitorHtml>}
+
+          <CameraRig focus={focus} detail={detail} reducedMotion={reducedMotion} onArrive={onCameraArrive} />
+
+          <OrbitControls
+            makeDefault
+            enableDamping={false}
+            enableZoom
+            enablePan
+            target={OVERVIEW.target}
+            minAzimuthAngle={ORBIT_LIMITS.minAzimuth}
+            maxAzimuthAngle={ORBIT_LIMITS.maxAzimuth}
+            minPolarAngle={ORBIT_LIMITS.minPolar}
+            maxPolarAngle={ORBIT_LIMITS.maxPolar}
+            minDistance={ORBIT_LIMITS.minDistance}
+            maxDistance={ORBIT_LIMITS.maxDistance}
+            onChange={keepInRoom}
           />
-        </Suspense>
-
-        <CameraRig focus={focus} reducedMotion={reducedMotion} onArrive={onCameraArrive} />
-
-        <OrbitControls
-          makeDefault
-          enableDamping={false}
-          enableZoom
-          enablePan
-          target={OVERVIEW.target}
-          minAzimuthAngle={ORBIT_LIMITS.minAzimuth}
-          maxAzimuthAngle={ORBIT_LIMITS.maxAzimuth}
-          minPolarAngle={ORBIT_LIMITS.minPolar}
-          maxPolarAngle={ORBIT_LIMITS.maxPolar}
-          minDistance={ORBIT_LIMITS.minDistance}
-          maxDistance={ORBIT_LIMITS.maxDistance}
-          onChange={keepInRoom}
-        />
-      </Canvas>
-    </div>
+        </Canvas>
+      </div>
+      {/* The monitor's HTML: over the canvas, under the HUD, and outside the aria-hidden canvas wrapper. */}
+      <div ref={portal} className="pointer-events-none fixed inset-0 z-[5]" />
+    </>
   );
 }

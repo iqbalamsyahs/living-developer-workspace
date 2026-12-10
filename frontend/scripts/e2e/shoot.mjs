@@ -1,5 +1,5 @@
 // Headless-Chrome driver over CDP (no dependencies; Node's global WebSocket).
-// Usage: node scripts/e2e/shoot.mjs <outDir> [--w 1440] [--h 900] [--reduced-motion] [--no-webgl] [--url http://localhost:3000/] <step>...
+// Usage: node scripts/e2e/shoot.mjs <outDir> [--w 1440] [--h 900] [--dpr 1] [--reduced-motion] [--no-webgl] [--url http://localhost:3000/] <step>...
 // Step: `action[:arg]` or `name:action[:arg]`. Actions:
 //   wait:<ms>  scroll:<px> (window.scrollTo)  wheel:<px> (real wheel event at centre)  wheelat:<x>,<y>,<px>
 //   resize:<w>x<h>  click:<x>,<y>  drag:<x1>,<y1>,<x2>,<y2> (stays pressed until `release`)  release  key:<Key>  eval:<js>  log  shot (writes <outDir>/<name>.png)
@@ -8,11 +8,12 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const argv = process.argv.slice(2);
-const opt = { w: 1440, h: 900, reduced: false, noWebgl: false, url: "http://localhost:3000/" };
+const opt = { w: 1440, h: 900, dpr: 1, reduced: false, noWebgl: false, url: "http://localhost:3000/" };
 const positional = [];
 for (let i = 0; i < argv.length; i++) {
   if (argv[i] === "--w") opt.w = +argv[++i];
   else if (argv[i] === "--h") opt.h = +argv[++i];
+  else if (argv[i] === "--dpr") opt.dpr = +argv[++i];
   else if (argv[i] === "--url") opt.url = argv[++i];
   else if (argv[i] === "--reduced-motion") opt.reduced = true;
   else if (argv[i] === "--no-webgl") opt.noWebgl = true;
@@ -56,7 +57,7 @@ try {
   await send("Page.enable");
   await send("Network.enable");
   await send("Network.setCacheDisabled", { cacheDisabled: true });
-  await send("Emulation.setDeviceMetricsOverride", { width: opt.w, height: opt.h, deviceScaleFactor: 1, mobile: opt.w < 500 });
+  await send("Emulation.setDeviceMetricsOverride", { width: opt.w, height: opt.h, deviceScaleFactor: opt.dpr, mobile: opt.w < 500 });
   if (opt.reduced) await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
   if (opt.noWebgl) await send("Page.addScriptToEvaluateOnNewDocument", { source: "HTMLCanvasElement.prototype.getContext = () => null;" });
   await send("Page.navigate", { url: opt.url });
@@ -74,7 +75,7 @@ try {
       await send("Input.dispatchMouseEvent", { type: "mouseWheel", x, y, deltaX: 0, deltaY: dy });
     } else if (action === "resize") {
       const [w, h] = arg.split("x").map(Number);
-      await send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile: false });
+      await send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: opt.dpr, mobile: false });
     } else if (action === "click") {
       const [x, y] = arg.split(",").map(Number);
       for (const type of ["mouseMoved", "mousePressed", "mouseReleased"]) await send("Input.dispatchMouseEvent", { type, x, y, button: "left", clickCount: 1 });

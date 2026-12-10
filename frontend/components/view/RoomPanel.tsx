@@ -16,7 +16,7 @@ interface RoomPanelProps {
   onOpenItem: (itemId: string) => void;
 }
 
-/** Right-hand content panel for the focused room object. The monitor opens MonitorDesktop and the phone PhoneScreen instead. */
+/** Right-hand content panel for the focused room object. The monitor shows MonitorScreen and the phone PhoneScreen instead. */
 export function RoomPanel({ id, portfolio, onClose, onOpenItem }: RoomPanelProps) {
   const ref = useRef<HTMLElement>(null);
   useEffect(() => {

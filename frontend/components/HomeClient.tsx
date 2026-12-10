@@ -11,7 +11,7 @@ import { ModalContent } from "@/components/modal/ModalContent";
 import { ProjectModalContent } from "@/components/modal/ProjectModalContent";
 import dynamic from "next/dynamic";
 import { SceneBoundary } from "@/components/scene/SceneBoundary";
-import { MonitorDesktop } from "@/components/desktop/MonitorDesktop";
+import { MonitorScreen } from "@/components/desktop/MonitorScreen";
 import { PhoneScreen } from "@/components/phone/PhoneScreen";
 import { hireMeHref, resumeHref, type ContentItem, type PortfolioData } from "@/lib/portfolio";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
@@ -26,7 +26,7 @@ const DesktopScene = dynamic(
   { ssr: false },
 );
 
-// z-scale: 3D canvas 0 | HUD overlay + room panel 10 | modal dialog top-layer.
+// z-scale: 3D canvas 0 | monitor screen 5 | HUD overlay + room panel 10 | modal dialog top-layer.
 
 // The toggle that was focused unmounts with its view; land on the new view's heading.
 const focusHeading = () => requestAnimationFrame(() => document.querySelector<HTMLElement>("h1")?.focus());
@@ -66,17 +66,32 @@ export function HomeClient({ portfolio }: HomeClientProps) {
 
   const showHUD = isDesktop && !standardOverride && webgl === true;
   const [focus, setFocus] = useState<RoomId | null>(null);
-  // Leaving the HUD (resize, toggle) drops the open panel so it can't resurface later.
-  if (!showHUD && focus != null) setFocus(null);
-  // Where the camera last finished flying to; the monitor desktop waits for its own arrival.
+  // The project open on the monitor. It stays open while the camera leaves, until it has arrived elsewhere.
+  const [projectId, setProjectId] = useState<string | null>(null);
+  const [screenMounted, setScreenMounted] = useState(false);
+  if (focus === "showcase" && !screenMounted) setScreenMounted(true);
+  // Leaving the HUD (resize, toggle) drops whatever was open so it can't resurface later.
+  if (!showHUD && (focus != null || screenMounted)) {
+    setFocus(null);
+    setScreenMounted(false);
+    setProjectId(null);
+  }
+  // Where the camera last finished flying to; the monitor and the phone wait for their own arrival.
   const [arrived, setArrived] = useState<RoomId | null>(null);
-  const [prevFocus, setPrevFocus] = useState(focus);
-  if (focus !== prevFocus) {
-    setPrevFocus(focus);
+  const destination = `${focus}:${projectId != null}`;
+  const [prevDestination, setPrevDestination] = useState(destination);
+  if (destination !== prevDestination) {
+    setPrevDestination(destination);
     setArrived(null);
   }
+  const onArrive = useCallback((at: RoomId | null) => {
+    setArrived(at);
+    if (at === "showcase") return;
+    setScreenMounted(false);
+    setProjectId(null);
+  }, []);
   const onMonitor = focus === "showcase";
-  const desktopOpen = onMonitor && arrived === "showcase";
+  const monitorReady = onMonitor && arrived === "showcase";
   const onPhone = focus === "contact";
   const phoneOpen = onPhone && arrived === "contact";
   // The phone stops buzzing on the desk once it has been picked up.
@@ -112,14 +127,16 @@ export function HomeClient({ portfolio }: HomeClientProps) {
     if (focus) requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-room="${focus}"]`)?.focus());
   }, [focus]);
   useEffect(() => {
-    // The monitor desktop and the phone own Esc once open; during the flight Esc cancels here.
-    if (focus == null || desktopOpen || phoneOpen || activeModal != null) return;
+    // The phone owns Esc once open; during the flight Esc cancels here. On the monitor it steps back once.
+    if (focus == null || phoneOpen || activeModal != null) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") closePanel();
+      if (e.key !== "Escape") return;
+      if (onMonitor && projectId != null) setProjectId(null);
+      else closePanel();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [focus, desktopOpen, phoneOpen, activeModal, closePanel]);
+  }, [focus, onMonitor, projectId, phoneOpen, activeModal, closePanel]);
   const resume = resumeHref({ resumeFileUrl: portfolio.profile.resumeFileUrl });
 
   const activeContent = activeModal ? portfolio.items[activeModal] : undefined;
@@ -149,12 +166,25 @@ export function HomeClient({ portfolio }: HomeClientProps) {
             active={active}
             labels={ROOM_LABELS}
             focus={focus}
+            detail={projectId != null}
+            screen={
+              screenMounted ? (
+                <MonitorScreen
+                  projects={portfolio.projects}
+                  projectId={projectId}
+                  ready={monitorReady}
+                  onOpen={setProjectId}
+                  onBack={() => setProjectId(null)}
+                  onExit={closePanel}
+                />
+              ) : null
+            }
             onSelect={setFocus}
             onBackgroundClick={closePanel}
             onContextLost={handleSceneFailure}
             reducedMotion={reducedMotion}
-            onArrive={setArrived}
-            paused={desktopOpen || phoneOpen}
+            onArrive={onArrive}
+            paused={phoneOpen || (monitorReady && projectId != null)}
             contactOpenedOnce={contactOpenedOnce}
             onReady={() => setSceneReady(true)}
           />
@@ -179,11 +209,7 @@ export function HomeClient({ portfolio }: HomeClientProps) {
               resumeLabel={portfolio.siteConfig.ctas.resume}
               hireMeHref={hireMeHref(portfolio.profile.contact)}
             />
-          ) : onMonitor ? (
-            desktopOpen && (
-              <MonitorDesktop projects={portfolio.projects} brand={portfolio.siteConfig.brand} onExit={closePanel} />
-            )
-          ) : onPhone ? (
+          ) : onMonitor ? null : onPhone ? (
             phoneOpen && (
               <PhoneScreen
                 name={portfolio.profile.name}
