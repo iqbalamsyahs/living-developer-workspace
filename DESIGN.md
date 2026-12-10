@@ -41,7 +41,7 @@ Instead of standard drop shadows, we use **glows** (colored box-shadows) to repr
 ## 4. Screen Inventory
 1. **Boot Splash:** A full-screen, opaque CSS splash (brand mark + tagline) covering first paint and hydration. *Justification:* Prevents a blank screen and hides the server-rendered Standard View flipping to the 3D HUD on desktop.
 2. **The Bedroom (3D Hero - Desktop Only):** The primary view. A code-built night bedroom you free-orbit, with an intro card over it and a HUD overlay.
-3. **Room Panel (Slide-over):** A fixed right-hand panel that opens when a room object is clicked. Houses that object's Sanity content (About, Stack, Experience, Journal). Projects open on the monitor's own 3D screen, Contact on the phone.
+3. **Room Panel (Slide-over):** A fixed right-hand panel that opens when a room object is clicked. Houses that object's Sanity content (About, Stack, Experience, Journal). Projects open on the monitor's own 3D screen, Contact on the 3D phone's: live HTML that rises with the model, on a night-purple to amber wallpaper.
 4. **Content Modal (Overlay):** A slide-over/centered dialog, opened for journal detail from the room panel, or project and journal detail from the Standard View. Stacks above the panel.
 5. **Standard View (2D Fallback - Mobile & Opt-in):** A clean, linear feed of about, stack, projects, and journal, with small room-object icons beside each section heading. *Justification:* Ensures recruiters on mobile or older devices get immediate access to the resume and contact info.
 
@@ -65,7 +65,7 @@ Instead of standard drop shadows, we use **glows** (colored box-shadows) to repr
 
 ### The Bedroom (3D Hero)
 * **Z-Index 0 (Canvas):** The React Three Fiber scene, `aria-hidden`, fixed and full-viewport.
-* **Z-Index 5 (Monitor screen):** The project HTML, 3D-transformed onto the monitor; list text ≥ 12px on screen, project text 1:1.
+* **Z-Index 5 (Monitor and phone screens):** Live HTML, 3D-transformed onto their glass. Monitor: list text ≥ 12px on screen, project text 1:1.
 * **Z-Index 10 (HUD):** `pointer-events-none` absolute layer; only its controls opt back into pointer events.
     * *Top Left:* Logo / Name mark.
     * *Top Right:* Availability badge, Resume link, Contact button, Hire me, "Simple page" toggle (the Standard View) — shifted left of the panel while it's open.

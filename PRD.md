@@ -49,7 +49,7 @@ Traditional developer portfolios rely on static lists and grids that tell visito
 *   Must use React Three Fiber (`@react-three/fiber`) and Drei (`@react-three/drei`).
 *   A single night bedroom, modelled and light-baked by the bpy script in `blender/` (one `room.glb`): floor and two back walls, desk under the window, bed, bookshelf, wall shelf, rug, plant, plus personal props.
 *   Camera is a perspective camera (small fov) with free orbit within clamps: azimuth clamped to the room's open side, polar angle clamped above the floor and below the ceiling, zoom and pan clamped to stay inside the room.
-*   Clicking an object flies the camera (easing in and out) to a pose framing that object and opens the right-hand panel (6.2); the phone opens its own screen instead.
+*   Clicking an object flies the camera (easing in and out) to a pose framing that object and opens the right-hand panel (6.2); the phone is lifted in front of the camera in step with it, carrying its own live screen (lock, home, Messages, Mail).
 *   The monitor opens on its own 3D screen: live HTML on the glass shows the project list with the desk still in view. Opening a project grows its thumbnail over the screen while the camera moves in to read; one project is open at a time. `Escape` steps back: project, list, room. Clicking empty space or the close control flies back to the overview pose.
 *   Hovering a clickable object shows a glow, a pointer cursor, and a small label with the object's content name. Objects whose mapped Sanity content is empty are inert: no hover, no glow, not clickable, not in nav.
 *   Must include a global UI overlay (HTML outside the canvas) with a clear "Simple page" toggle to the Standard View and HUD nav buttons mirroring the clickable objects.
