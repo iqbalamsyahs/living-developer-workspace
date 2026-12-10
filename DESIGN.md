@@ -41,8 +41,8 @@ Instead of standard drop shadows, we use **glows** (colored box-shadows) to repr
 ## 4. Screen Inventory
 1. **Boot Splash:** A full-screen, opaque CSS splash (brand mark + tagline) covering first paint and hydration. *Justification:* Prevents a blank screen and hides the server-rendered Standard View flipping to the 3D HUD on desktop.
 2. **The Bedroom (3D Hero - Desktop Only):** The primary view. A code-built night bedroom you free-orbit, with an intro card over it and a HUD overlay.
-3. **Room Panel (Slide-over):** A fixed right-hand panel that opens when a room object is clicked. Houses that object's Sanity content (About, Projects, Stack, Experience, Journal, Contact).
-4. **Content Modal (Overlay):** A slide-over/centered dialog, opened for project or journal detail, from the room panel or the Standard View. Stacks above the panel.
+3. **Room Panel (Slide-over):** A fixed right-hand panel that opens when a room object is clicked. Houses that object's Sanity content (About, Stack, Experience, Journal). Projects open on the monitor's own 3D screen, Contact on the phone.
+4. **Content Modal (Overlay):** A slide-over/centered dialog, opened for journal detail from the room panel, or project and journal detail from the Standard View. Stacks above the panel.
 5. **Standard View (2D Fallback - Mobile & Opt-in):** A clean, linear feed of about, stack, projects, and journal, with small room-object icons beside each section heading. *Justification:* Ensures recruiters on mobile or older devices get immediate access to the resume and contact info.
 
 ## 5. User Flows
@@ -51,9 +51,9 @@ Instead of standard drop shadows, we use **glows** (colored box-shadows) to repr
 1. User lands on the site; the boot splash fades out in just over a second.
 2. User sees the night bedroom from the overview pose, with the intro card (name, tagline, resume) bottom-left.
 3. User hovers the Monitor; it glows, the cursor turns to a pointer, and a "Projects" label appears.
-4. User clicks. The camera flies to a pose framing the monitor; the intro card is replaced by the right-hand room panel listing projects.
-5. User clicks a project in the panel; a project detail modal (gallery, role, highlights, outcomes, body) opens on top of the panel.
-6. User hits `Escape`: the modal closes first. A second `Escape`, the close control, or a click on empty space closes the panel and flies the camera back to the overview.
+4. User clicks. The camera eases to the desk and the monitor lights up with the project list; keyboard, lamp and PC stay in view.
+5. User clicks a project; its thumbnail grows to fill the monitor (gallery, role, highlights, outcomes, body) as the camera moves in.
+6. User hits `Escape`: the project shrinks back into the list. A second `Escape`, "Back to room", or a click on empty space flies the camera back to the overview.
 
 ### Core Journey 2: The Recruiter Bailout (Any Device)
 1. User lands on the site.
@@ -65,6 +65,7 @@ Instead of standard drop shadows, we use **glows** (colored box-shadows) to repr
 
 ### The Bedroom (3D Hero)
 * **Z-Index 0 (Canvas):** The React Three Fiber scene, `aria-hidden`, fixed and full-viewport.
+* **Z-Index 5 (Monitor screen):** The project HTML, 3D-transformed onto the monitor; list text ≥ 12px on screen, project text 1:1.
 * **Z-Index 10 (HUD):** `pointer-events-none` absolute layer; only its controls opt back into pointer events.
     * *Top Left:* Logo / Name mark.
     * *Top Right:* Availability badge, Resume link, Contact button, Hire me, "Simple page" toggle (the Standard View) — shifted left of the panel while it's open.
@@ -76,7 +77,7 @@ Instead of standard drop shadows, we use **glows** (colored box-shadows) to repr
 ### Room Panel / Content Modal
 * **Header:** Title of the content and a close button (`ModalHeader` / per-content header).
 * **Metadata Bar:** A row of tech stack pills where relevant (e.g., Next.js, Figma, Google Sheets).
-* **Body:** PortableText rendered from Sanity (supports headers, lists, code blocks, and images), or a list (projects, journal entries) that opens a further modal.
+* **Body:** PortableText rendered from Sanity (supports headers, lists, code blocks, and images), or a list (journal entries) that opens a further modal.
 * **Footer:** External links (e.g., GitHub, Live Demo) where relevant.
 
 ## 7. Component Library (Key UI Elements)
@@ -105,5 +106,5 @@ Instead of standard drop shadows, we use **glows** (colored box-shadows) to repr
 * **Contrast Ratios:** Text colors (`text-primary` #F3ECE4, `text-secondary` #A99FB5) on the dark surface/background tokens (§3) are chosen to stay readable; verify AA contrast when changing a token.
 * **Keyboard Nav & Focus Order:** The 3D canvas is `aria-hidden`; real navigation is the HUD's icon buttons (one per active room object, each `aria-pressed` while its panel is open) and the room panel's own focusable content — no screen reader or keyboard user needs to know the 3D room exists to reach any content.
 * **Focus Trapping:** The content modal (`<dialog>` + `showModal()`) traps focus natively and restores it to the trigger on close; opening the room panel moves focus to its first button.
-* **Escape Order:** With both a modal and the room panel open, the first `Escape` closes the modal only; a second `Escape` (or the panel's close control, or a click on empty canvas) closes the panel and flies the camera back to the overview.
+* **Escape Order:** On the monitor, `Escape` closes the open project, then leaves for the room. With both a modal and the room panel open, the first `Escape` closes the modal only; a second `Escape` (or the panel's close control, or a click on empty canvas) closes the panel and flies the camera back to the overview.
 * **Motion:** `prefers-reduced-motion` makes the camera jump straight to each pose instead of flying, and is read once at mount (`useReducedMotion`).

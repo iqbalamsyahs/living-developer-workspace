@@ -25,7 +25,7 @@ Traditional developer portfolios rely on static lists and grids that tell visito
 
 ## 4. User Stories
 *   **As a Recruiter**, I want a clear "Skip to Resume/Standard View" button on desktop, so that I can bypass the 3D experience if I am in a hurry.
-*   **As an Engineering Manager**, I want to click the virtual monitor to browse project screenshots and open a project detail modal (gallery, role, highlights, outcomes, body), so that I can evaluate past frontend projects.
+*   **As an Engineering Manager**, I want to click the virtual monitor to browse projects on its screen and open one there (gallery, role, highlights, outcomes, body), so that I can evaluate past frontend projects.
 *   **As an Engineering Manager**, I want to click the bookshelf to see ongoing personal growth (e.g., language learning progress, vocabulary lists), so that I can gauge the developer's continuous learning mindset.
 *   **As a Mobile User**, I want to see a clean, optimized 2D layout immediately upon loading, so that I don't drain my battery or experience lag.
 *   **As the Site Administrator**, I want each room object to light up and become clickable automatically once I fill in its mapped Sanity content, so that it appears on the live site via ISR without a manual redeploy.
@@ -49,13 +49,14 @@ Traditional developer portfolios rely on static lists and grids that tell visito
 *   Must use React Three Fiber (`@react-three/fiber`) and Drei (`@react-three/drei`).
 *   A single night bedroom, modelled and light-baked by the bpy script in `blender/` (one `room.glb`): floor and two back walls, desk under the window, bed, bookshelf, wall shelf, rug, plant, plus personal props.
 *   Camera is a perspective camera (small fov) with free orbit within clamps: azimuth clamped to the room's open side, polar angle clamped above the floor and below the ceiling, zoom and pan clamped to stay inside the room.
-*   Clicking an object flies the camera to a pose framing that object and opens the right-hand panel (6.2). Clicking empty space or the close control flies back to the overview pose.
+*   Clicking an object flies the camera (easing in and out) to a pose framing that object and opens the right-hand panel (6.2); the phone opens its own screen instead.
+*   The monitor opens on its own 3D screen: live HTML on the glass shows the project list with the desk still in view. Opening a project grows its thumbnail over the screen while the camera moves in to read; one project is open at a time. `Escape` steps back: project, list, room. Clicking empty space or the close control flies back to the overview pose.
 *   Hovering a clickable object shows a glow, a pointer cursor, and a small label with the object's content name. Objects whose mapped Sanity content is empty are inert: no hover, no glow, not clickable, not in nav.
 *   Must include a global UI overlay (HTML outside the canvas) with a clear "Simple page" toggle to the Standard View and HUD nav buttons mirroring the clickable objects.
 
 **6.2. The Content Panel**
-*   When a room object is clicked, the camera flies to it and a single right-hand panel (reused across all six objects) opens with that object's content, replacing the old per-object modal overlay.
-*   Project and journal entries are listed in the panel; clicking one opens the existing project/journal detail in a modal on top of the panel.
+*   When a room object other than the monitor or phone is clicked, the camera flies to it and a single right-hand panel opens with that object's content, replacing the old per-object modal overlay.
+*   Journal entries are listed in the panel; clicking one opens the journal detail in a modal on top of the panel.
 *   The panel and any modal above it are fully accessible (focus moves into the panel/modal, `Escape` closes the modal first and the panel on a second press, ARIA labels).
 
 **6.3. Mobile Fallback (The 2D UI)**
