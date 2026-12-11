@@ -206,6 +206,8 @@ const inPc = (dx: number, dy: number, dz: number): Vec3 => [
   PC_CENTER[1] + dy,
   PC_CENTER[2] - dx * Math.sin(PC_YAW) + dz * Math.cos(PC_YAW),
 ];
+/** The desk around the PC as baked with the PC turned (bake_pc_ground in blender/build_room.py, which repeats these numbers). */
+export const PC_GROUND = { map: "/models/pc-ground.webp", x0: 2.6, z0: 0.22, x1: 3.58, z1: 1.38, y: 1.1205 };
 /** The casing's open side, once it has turned. */
 export const PC_OPENING = { center: inPc(0.19, 0, 0), w: 0.81, h: 0.78 };
 /** The glass swings open on its rear edge; here as the PC stands square. */

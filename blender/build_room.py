@@ -243,11 +243,11 @@ def split(obj, names):
         attach(part, bpy.data.objects[name.removesuffix("_baked")])
 
 
-def denoise(image):
+def denoise(image, size=BAKE_SIZE, name="bake.png"):
     """Runs the baked atlas through the compositor Denoise node in an empty scene."""
     main = bpy.context.window.scene if bpy.context.window else bpy.context.scene
     tmp = bpy.data.scenes.new("denoise")
-    tmp.render.resolution_x = tmp.render.resolution_y = BAKE_SIZE
+    tmp.render.resolution_x = tmp.render.resolution_y = size
     tmp.render.resolution_percentage = 100
     tmp.render.engine = "BLENDER_EEVEE_NEXT"
     tmp.view_settings.view_transform = "Standard"
@@ -260,7 +260,7 @@ def denoise(image):
     out = nt.nodes.new("CompositorNodeComposite")
     nt.links.new(src.outputs["Image"], dn.inputs["Image"])
     nt.links.new(dn.outputs["Image"], out.inputs["Image"])
-    path = os.path.join(OUT_DIR, "bake.png")
+    path = os.path.join(OUT_DIR, name)
     tmp.render.filepath = path
     tmp.render.image_settings.file_format = "PNG"
     with bpy.context.temp_override(scene=tmp):
@@ -388,6 +388,52 @@ def preview():
     bpy.data.objects.remove(cam)
 
 
+# As PC_CENTER, PC_YAW and PC_GROUND (x0, z0, x1, z1) in frontend/lib/room.ts.
+PC_CENTER = (3.26, 1.53, 0.775)
+PC_YAW = -math.pi / 12
+PC_GROUND = (2.6, 0.22, 3.58, 1.38)
+PC_GROUND_SIZE = 1024
+
+
+def bake_pc_ground(spec):
+    """Bakes the desk around the PC as it looks with the PC turned (open), to frontend/public/models/pc-ground.webp:
+    room.glb has the PC's shadow only where it stands closed. Run with `-- --pc-ground` after changing the PC or the desk."""
+    pivot = Matrix.Translation(shapes.to_bl(PC_CENTER))
+    spin = pivot @ Matrix.Rotation(PC_YAW, 4, "Z") @ pivot.inverted()
+    for name in ["stack", "pc_strip", "pc_fill", *(g for g in spec["groups"] if g.startswith("pc_"))]:
+        obj = bpy.data.objects[name]
+        obj.matrix_world = spin @ obj.matrix_world
+    x0, z0, x1, z1 = PC_GROUND
+    me = bpy.data.meshes.new("pc_ground")
+    me.from_pydata([shapes.to_bl((x, 1.1205, z)) for x, z in ((x0, z1), (x1, z1), (x1, z0), (x0, z0))], [], [(0, 1, 2, 3)])
+    me.uv_layers.new(name="bake").data.foreach_set("uv", [0, 0, 1, 0, 1, 1, 0, 1])
+    ground = bpy.data.objects.new("pc_ground", me)
+    bpy.context.scene.collection.objects.link(ground)
+    m = material({"color": "#a9744f", "mat": "wood"}).copy()
+    me.materials.append(m)
+    image = bpy.data.images.new("pc_ground_raw", PC_GROUND_SIZE, PC_GROUND_SIZE)
+    node = m.node_tree.nodes.new("ShaderNodeTexImage")
+    node.image = image
+    m.node_tree.nodes.active = node
+    scene = bpy.context.scene
+    scene.render.engine = "CYCLES"
+    if "--cpu" not in ARGS:
+        use_gpu()
+    scene.cycles.samples = 256
+    for o in scene.objects:
+        o.select_set(o == ground)
+    bpy.context.view_layer.objects.active = ground
+    bpy.ops.object.bake(type="COMBINED", margin=0)
+    os.makedirs(OUT_DIR, exist_ok=True)
+    image.filepath_raw = os.path.join(OUT_DIR, "pc-ground_raw.png")
+    image.file_format = "PNG"
+    image.save()
+    clean = denoise(image, PC_GROUND_SIZE, "pc-ground.png")
+    clean.filepath_raw = os.path.join(os.path.dirname(OUT_GLB), "pc-ground.webp")
+    clean.file_format = "WEBP"
+    clean.save(quality=85)
+
+
 def main():
     with open(SPEC, encoding="utf-8") as f:
         spec = json.load(f)
@@ -401,6 +447,10 @@ def main():
     lifted = [o for name in ("contact", "badge", "pc_door") for o in bpy.data.objects[name].children]
     for o in lifted:
         o.hide_render = True
+    if "--pc-ground" in ARGS:
+        bpy.context.view_layer.update()
+        bake_pc_ground(spec)
+        return
     if "--no-bake" not in ARGS:
         room, names = combine(baked)
         unwrap(room)
