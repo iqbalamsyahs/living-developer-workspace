@@ -54,7 +54,7 @@ interface DesktopSceneProps {
   phoneScreen: ReactNode;
   badges: BadgesState;
   onSelect: (id: RoomId) => void;
-  onBackgroundClick: () => void;
+  onBackgroundClick: (e: MouseEvent) => void;
   /** Called when the WebGL context is lost so the page can fall back to Standard View. */
   onContextLost?: () => void;
   /** Jump to each pose instead of flying (prefers-reduced-motion). */
@@ -124,6 +124,9 @@ function ScreenHtml({ portal, position, rotation, worldWidth, layoutWidth, isFla
       distanceFactor={(400 * worldWidth) / layoutWidth}
       // drei's overflow:hidden box could still be scrolled by focusing something inside it.
       wrapperClass="overflow-clip!"
+      // Only the screen itself takes clicks: while it is inert, drei's box around it must not cover what hangs there.
+      pointerEvents="none"
+      className="*:pointer-events-auto"
       zIndexRange={[5, 0]}
     >
       {children}
@@ -192,7 +195,7 @@ function useHeldFlight({ rest, heldAt, held, reducedMotion, onArrive }: HeldFlig
   const flight = useRef<{ from: Transform; to: Transform; clock: FlightClock } | null>(null);
   const flying = useRef(false);
   const onArriveRef = useRef(onArrive);
-  useEffect(() => {
+  useLayoutEffect(() => {
     onArriveRef.current = onArrive;
   }, [onArrive]);
 

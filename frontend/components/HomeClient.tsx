@@ -239,8 +239,9 @@ export function HomeClient({ portfolio }: HomeClientProps) {
             onSelect={(id) => {
               if (!settling) setFocus(id);
             }}
-            onBackgroundClick={() => {
-              if (!settling) closePanel();
+            onBackgroundClick={(e) => {
+              // The second click of a double-click is meant for what the first one opened.
+              if (!settling && e.detail < 2) closePanel();
             }}
             onContextLost={handleSceneFailure}
             reducedMotion={reducedMotion}
