@@ -76,7 +76,7 @@ Each room object maps to a fixed content slice; the object is clickable only onc
 | Bookshelf | About me, plus the journal list once it has entries | `items.about` (body, philosophy, photo), `portfolio.journalEntries` |
 | Monitor | Projects | `portfolio.projects`, `items.showcase` |
 | PC | Tech stack & services | `items.stack` |
-| Poster | Work experience | `items.about.experiences` |
+| ID badges on the wall rail | Work experience | `items.about.experiences` |
 | Phone | Contact | `items.contact` |
 
 | Document / Object | Fields | Type | Description |
