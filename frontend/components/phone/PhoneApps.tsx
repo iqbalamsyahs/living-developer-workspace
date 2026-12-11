@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import { ArrowLeftIcon, CheckIcon, CopyIcon, PaperPlaneIcon } from "@radix-ui/react-icons";
-import type { RawImage } from "@/lib/portfolio";
+import type { RawImage, Service } from "@/lib/portfolio";
 import { greeting, mailtoFits, mailtoHref } from "@/lib/phone";
 import { SanityImage } from "@/components/ui/SanityImage";
 import { useCopy } from "@/hooks/useCopy";
@@ -151,6 +151,36 @@ export function MailApp({ email, onBack }: { email: string; onBack: () => void }
           {copied ? "Email copied to clipboard" : ""}
         </p>
       </div>
+    </>
+  );
+}
+
+/** What the owner can be hired for. */
+export function ServicesApp({ services, onMessage, onBack }: { services: Service[]; onMessage?: () => void; onBack: () => void }) {
+  return (
+    <>
+      <AppHeader title="Services" onBack={onBack} />
+      <div
+        data-autofocus
+        tabIndex={0}
+        className="min-h-0 flex-1 overflow-y-auto px-4 -outline-offset-2! [scrollbar-color:var(--color-line)_transparent] [scrollbar-width:thin]"
+      >
+        <ul className="divide-y divide-line">
+          {services.map((s, i) => (
+            <li key={i} className="py-4">
+              {s.name && <h3 className="font-display text-sm text-text-primary">{s.name}</h3>}
+              {s.description && <p className="mt-1 text-sm leading-relaxed text-text-secondary">{s.description}</p>}
+            </li>
+          ))}
+        </ul>
+      </div>
+      {onMessage && (
+        <div className="shrink-0 border-t border-line p-3">
+          <button type="button" onClick={onMessage} className="w-full rounded-full bg-primary px-4 py-2.5 text-sm font-medium text-primary-ink hover:bg-primary/90">
+            Message me
+          </button>
+        </div>
+      )}
     </>
   );
 }

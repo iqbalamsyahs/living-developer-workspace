@@ -38,6 +38,13 @@ test("phoneApps lists messages and mail only with an email, then socials with a 
   assert.deepEqual(full.map((a) => a.kind), ["messages", "mail", "social", "social"]);
 });
 
+test("phoneApps adds services after mail, and even without contact details", () => {
+  const services = [{ name: "Web Dev", description: "d" }];
+  assert.deepEqual(phoneApps({ email: "a@b.co", socials: [] }, services).map((a) => a.kind), ["messages", "mail", "services"]);
+  assert.deepEqual(phoneApps(undefined, services), [{ kind: "services" }]);
+  assert.deepEqual(phoneApps(undefined, []), []);
+});
+
 test("greeting trims the blurb and falls back when empty", () => {
   assert.equal(greeting(undefined), GREETING_FALLBACK);
   assert.equal(greeting("  "), GREETING_FALLBACK);

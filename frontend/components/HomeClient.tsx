@@ -206,6 +206,7 @@ export function HomeClient({ portfolio }: HomeClientProps) {
                 <PhoneScreen
                   name={portfolio.profile.name}
                   contact={portfolio.profile.contact}
+                  services={portfolio.items.stack.services}
                   availability={portfolio.profile.availability}
                   photo={portfolio.profile.photo}
                   ready={phoneOpen}

@@ -4,6 +4,7 @@ import {
   EnvelopeClosedIcon,
   GitHubLogoIcon,
   InstagramLogoIcon,
+  LayersIcon,
   Link2Icon,
   LinkedInLogoIcon,
 } from "@radix-ui/react-icons";
@@ -39,12 +40,14 @@ const SOCIAL: Record<string, { icon: Icon; tile: string }> = {
 function appIcon(app: PhoneApp): { icon: Icon; tile: string } {
   if (app.kind === "messages") return { icon: ChatBubbleIcon, tile: "bg-primary text-primary-ink" };
   if (app.kind === "mail") return { icon: EnvelopeClosedIcon, tile: "bg-secondary text-secondary-ink" };
+  if (app.kind === "services") return { icon: LayersIcon, tile: "bg-[#3f7a63] text-text-primary" };
   return SOCIAL[app.platform.toLowerCase()] ?? { icon: Link2Icon, tile: "bg-line text-text-primary" };
 }
 
 export function appLabel(app: PhoneApp): string {
   if (app.kind === "messages") return "Messages";
   if (app.kind === "mail") return "Mail";
+  if (app.kind === "services") return "Services";
   return socialName(app.platform);
 }
 

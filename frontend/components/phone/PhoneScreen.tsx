@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import type { Availability, Contact, RawImage } from "@/lib/portfolio";
+import type { Availability, Contact, RawImage, Service } from "@/lib/portfolio";
 import { isUnlockSwipe, phoneApps, phoneSize, type PhoneAppId } from "@/lib/phone";
 import { tryFormatLocalDate, zoneLabel } from "@/lib/time";
 import { useLocalTime } from "@/hooks/useLocalTime";
-import { MailApp, MessagesApp } from "@/components/phone/PhoneApps";
+import { MailApp, MessagesApp, ServicesApp } from "@/components/phone/PhoneApps";
 import { AppCover } from "@/components/phone/PhoneIcons";
 import { PhoneHome } from "@/components/phone/PhoneHome";
 import { PhoneLock } from "@/components/phone/PhoneLock";
@@ -14,6 +14,7 @@ import { GrowLayer } from "@/components/ui/GrowLayer";
 interface PhoneScreenProps {
   name: string;
   contact?: Contact;
+  services?: Service[];
   availability?: Availability;
   photo?: RawImage;
   /** The phone has been lifted into place: the screen can be used. */
@@ -35,7 +36,7 @@ const measure = () => phoneSize(window.innerWidth, window.innerHeight);
  * What the 3D phone shows, rendered on its glass by DesktopScene and laid out at its held size so text is 1:1.
  * Every open starts at the lock screen. Owns Esc: an app goes back home, home or lock leaves the phone.
  */
-export function PhoneScreen({ name, contact, availability, photo, ready, visible, onExit }: PhoneScreenProps) {
+export function PhoneScreen({ name, contact, services, availability, photo, ready, visible, onExit }: PhoneScreenProps) {
   const [{ width, height }, setSize] = useState(measure);
   const [locked, setLocked] = useState(true);
   /** Home is usable: the lock has slid away. */
@@ -52,7 +53,7 @@ export function PhoneScreen({ name, contact, availability, photo, ready, visible
   const time = useLocalTime(zone)?.slice(0, 5) ?? null;
   const date = useLocalTime(zone, tryFormatLocalDate);
   const status = availability?.isAvailable ? availability.statusText || "Available for work" : null;
-  const apps = phoneApps(contact);
+  const apps = phoneApps(contact, services);
   const lastApp = useRef<PhoneAppId | null>(null);
 
   const open = (id: PhoneAppId) => {
@@ -156,7 +157,7 @@ export function PhoneScreen({ name, contact, availability, photo, ready, visible
         onUnlock={goHome}
         onOpen={open}
       />
-      {shown && contact?.email && (
+      {shown && (shown === "services" || contact?.email) && (
         <GrowLayer
           key={shown}
           open={app != null}
@@ -171,7 +172,10 @@ export function PhoneScreen({ name, contact, availability, photo, ready, visible
           className="rounded-[10.8%/5.1%] bg-background"
         >
           <div data-view="app" className="flex h-full flex-col pt-8 pb-6">
-            {shown === "messages" ? (
+            {shown === "services" && (
+              <ServicesApp services={services ?? []} onMessage={contact?.email ? () => open("messages") : undefined} onBack={goHome} />
+            )}
+            {shown === "messages" && contact?.email && (
               <MessagesApp
                 name={name}
                 email={contact.email}
@@ -181,9 +185,8 @@ export function PhoneScreen({ name, contact, availability, photo, ready, visible
                 onSent={(text) => setSent((s) => [...s, text])}
                 onBack={goHome}
               />
-            ) : (
-              <MailApp email={contact.email} onBack={goHome} />
             )}
+            {shown === "mail" && contact?.email && <MailApp email={contact.email} onBack={goHome} />}
           </div>
         </GrowLayer>
       )}

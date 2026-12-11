@@ -373,9 +373,9 @@ export function activeRoomIds(p: PortfolioData): RoomId[] {
   const active: Record<RoomId, boolean> = {
     about: about.body.length > 0 || !!about.philosophy || !!about.photo?.asset?._ref || p.journalEntries.length > 0,
     showcase: p.projects.length > 0,
-    stack: !!stack.stack?.length || !!stack.services?.length,
+    stack: !!stack.stack?.length,
     experience: !!about.experiences?.length,
-    contact: phoneApps(contact).length > 0,
+    contact: phoneApps(contact, stack.services).length > 0,
   };
   return ROOM_ORDER.filter((id) => active[id]);
 }

@@ -1,5 +1,5 @@
 import { heldSize } from "./held.ts";
-import type { Contact } from "./portfolio";
+import type { Contact, Service } from "./portfolio";
 import type { RoomId } from "./room";
 
 /** Screen width / height with the phone held upright (PHONE_SCREEN in lib/room.ts is 0.148 × 0.313). */
@@ -14,17 +14,17 @@ export const BUZZ_FOR_MS = 600;
 /** Size (px) of the held phone's screen. */
 export const phoneSize = (vw: number, vh: number) => heldSize(vw, vh, PHONE_ASPECT);
 
-export type PhoneApp = { kind: "messages" } | { kind: "mail" } | { kind: "social"; platform: string; url: string };
+export type PhoneApp = { kind: "messages" } | { kind: "mail" } | { kind: "services" } | { kind: "social"; platform: string; url: string };
 
-export function phoneApps(contact?: Contact): PhoneApp[] {
-  if (!contact) return [];
-  const apps: PhoneApp[] = contact.email ? [{ kind: "messages" }, { kind: "mail" }] : [];
-  for (const s of contact.socials ?? []) if (s.url) apps.push({ kind: "social", platform: s.platform || "link", url: s.url });
+export function phoneApps(contact?: Contact, services?: Service[] | null): PhoneApp[] {
+  const apps: PhoneApp[] = contact?.email ? [{ kind: "messages" }, { kind: "mail" }] : [];
+  if (services?.length) apps.push({ kind: "services" });
+  for (const s of contact?.socials ?? []) if (s.url) apps.push({ kind: "social", platform: s.platform || "link", url: s.url });
   return apps;
 }
 
 /** The apps that open on the phone itself. */
-export type PhoneAppId = "messages" | "mail";
+export type PhoneAppId = "messages" | "mail" | "services";
 
 /** Whether a drag across the lock screen (px, down is positive) unlocks it. */
 export function isUnlockSwipe(dx: number, dy: number): boolean {
