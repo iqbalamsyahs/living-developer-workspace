@@ -21,6 +21,7 @@ import {
   ROOM_ORDER,
   screenFacingPose,
   stepFlight,
+  type CameraPose,
   type FlightClock,
   type RoomId,
   type Vec3,
@@ -134,40 +135,55 @@ function MonitorHtml({ portal, children }: Pick<ScreenHtmlProps, "portal" | "chi
 
 /** Height of the phone's glass above its pivot, the centre of its body. */
 const PHONE_GLASS_Y = PHONE_SCREEN.position[1] + PHONE_SCREEN.size[1] / 2 - PHONE_BODY.position[1];
-/** How far the phone swings up out of a straight line on its way between the desk and the hand. */
-const PHONE_ARC = 0.12;
+/** How far something lifted swings up out of a straight line on its way to the hand. */
+const LIFT_ARC = 0.12;
 
-/** Held transform: glass centered in the contact pose's view, facing the camera, long side up, sized by phoneSize. */
-function heldPhone(vw: number, vh: number) {
-  const h = PHONE_SCREEN.size[2];
-  const d = fitDistance(PHONE_ASPECT * h, h, CAMERA_FOV, vw / vh, phoneSize(vw, vh).fill);
-  const pose = OBJECTS.contact.camera;
-  const position = new Vector3(...heldPosition(pose, d + PHONE_GLASS_Y));
-  // Phone local +y (screen normal) → toward the camera; local −z (top edge) → camera up.
-  const toCam = new Vector3(...pose.position).sub(position).normalize();
-  const up = new Vector3(0, 1, 0).addScaledVector(toCam, -toCam.y).normalize();
-  const z = up.clone().negate();
-  const x = new Vector3().crossVectors(toCam, z);
-  const quaternion = new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(x, toCam, z));
-  return { position, quaternion };
+interface Transform {
+  position: Vector3;
+  quaternion: Quaternion;
 }
 
-/** The phone, flown as one piece between the desk and the held pose in step with the camera; buzzes on the desk to draw a click. */
-function PhoneRig({ node, lit, focus, reducedMotion, buzz, onArrive, screen, portal }: PhoneProps & { node: Object3D; lit: boolean }) {
+/**
+ * Where an object rests while held: the face on its local `normal` side, `lift` above its pivot, centred in the pose's
+ * view and head-on, at the size `fill` gives a face of `w` × `h`.
+ */
+function heldTransform(pose: CameraPose, [w, h]: [number, number], lift: number, normal: "x" | "y", fill: number, aspect: number): Transform {
+  const d = fitDistance(w, h, CAMERA_FOV, aspect, fill);
+  const position = new Vector3(...heldPosition(pose, d + lift));
+  const toCam = new Vector3(...pose.position).sub(position).normalize();
+  const up = new Vector3(0, 1, 0).addScaledVector(toCam, -toCam.y).normalize();
+  const basis = new Matrix4();
+  if (normal === "y") {
+    // Lying flat, its top edge at −z.
+    const z = up.clone().negate();
+    basis.makeBasis(new Vector3().crossVectors(toCam, z), toCam, z);
+  } else basis.makeBasis(toCam, up, new Vector3().crossVectors(toCam, up));
+  return { position, quaternion: new Quaternion().setFromRotationMatrix(basis) };
+}
+
+interface HeldFlight {
+  rest: Transform;
+  /** Where it goes while `held`; a new object whenever the viewport changes. */
+  heldAt: Transform;
+  held: boolean;
+  reducedMotion: boolean;
+  /** Called once per landing: true = held in front of the camera, false = back at rest. */
+  onArrive: (held: boolean) => void;
+}
+
+/** Flies the group given `outer` between its resting place and the hand, in step with the camera; `flying` while on the way. */
+function useHeldFlight({ rest, heldAt, held, reducedMotion, onArrive }: HeldFlight) {
   const outer = useRef<Group>(null);
-  const { width, height } = useThree((s) => s.size);
-  const size = phoneSize(width, height);
-  const held = focus === "contact";
-  const target = useMemo(() => (held ? heldPhone(width, height) : DESK), [held, width, height]);
-  const last = useRef({ target: DESK, held: false });
-  const flight = useRef<{ from: typeof DESK; to: typeof DESK; clock: FlightClock } | null>(null);
-  const [buzzing, setBuzzing] = useState(false);
+  const target = held ? heldAt : rest;
+  const last = useRef({ target: rest, held: false });
+  const flight = useRef<{ from: Transform; to: Transform; clock: FlightClock } | null>(null);
+  const flying = useRef(false);
   const onArriveRef = useRef(onArrive);
   useEffect(() => {
     onArriveRef.current = onArrive;
   }, [onArrive]);
 
-  useFrame(({ clock, invalidate }, delta) => {
+  useFrame(({ invalidate }, delta) => {
     const g = outer.current;
     if (!g) return;
     if (target !== last.current.target) {
@@ -182,26 +198,49 @@ function PhoneRig({ node, lit, focus, reducedMotion, buzz, onArrive, screen, por
     }
 
     const f = flight.current;
-    if (f) {
-      // Picked up mid-buzz: drop the buzz glow, the buzz branch below will not run until it is back on the desk.
+    flying.current = f !== null;
+    if (!f) return;
+    const { t, done } = stepFlight(f.clock, delta);
+    g.position.lerpVectors(f.from.position, f.to.position, t);
+    g.quaternion.slerpQuaternions(f.from.quaternion, f.to.quaternion, t);
+    if (done) {
+      flight.current = null;
+      flying.current = false;
+      onArriveRef.current(held);
+    } else {
+      g.position.y += LIFT_ARC * Math.sin(Math.PI * t);
+    }
+    // Also on arrival: the screen's HTML follows one frame behind.
+    invalidate();
+  });
+
+  return { outer, flying };
+}
+
+/** The phone, lifted off the desk while it is open; buzzes there to draw a click. */
+function PhoneRig({ node, lit, focus, reducedMotion, buzz, onArrive, screen, portal }: PhoneProps & { node: Object3D; lit: boolean }) {
+  const { width, height } = useThree((s) => s.size);
+  const size = phoneSize(width, height);
+  const held = focus === "contact";
+  const heldAt = useMemo(() => {
+    const h = PHONE_SCREEN.size[2];
+    return heldTransform(OBJECTS.contact.camera, [PHONE_ASPECT * h, h], PHONE_GLASS_Y, "y", phoneSize(width, height).fill, width / height);
+  }, [width, height]);
+  const { outer, flying } = useHeldFlight({ rest: DESK, heldAt, held, reducedMotion, onArrive });
+  const [buzzing, setBuzzing] = useState(false);
+
+  useFrame(({ clock }) => {
+    const g = outer.current;
+    if (!g) return;
+    if (flying.current) {
+      // Picked up mid-buzz: drop the buzz glow.
       if (buzzing) setBuzzing(false);
-      const { t, done } = stepFlight(f.clock, delta);
-      g.position.lerpVectors(f.from.position, f.to.position, t);
-      g.quaternion.slerpQuaternions(f.from.quaternion, f.to.quaternion, t);
-      if (done) {
-        flight.current = null;
-        onArriveRef.current(held);
-      } else {
-        g.position.y += PHONE_ARC * Math.sin(Math.PI * t);
-      }
-      // Also on arrival: the screen's HTML follows one frame behind.
-      invalidate();
       return;
     }
 
     // Buzz only while resting on the desk.
     const phase = (clock.elapsedTime * 1000) % BUZZ_EVERY_MS;
-    const now = buzz && target === DESK && phase > BUZZ_EVERY_MS - BUZZ_FOR_MS;
+    const now = buzz && !held && phase > BUZZ_EVERY_MS - BUZZ_FOR_MS;
     if (now) {
       const t = clock.elapsedTime;
       g.rotation.set(Math.sin(t * 90) * 0.035, 0, Math.sin(t * 110) * 0.045);
@@ -225,7 +264,7 @@ function PhoneRig({ node, lit, focus, reducedMotion, buzz, onArrive, screen, por
           // Scaled by height, the side heldPhone fits; pixel snapping leaves the width a hair off.
           worldWidth={(PHONE_SCREEN.size[2] * size.width) / size.height}
           layoutWidth={size.width}
-          isFlat={() => held && flight.current === null}
+          isFlat={() => held && !flying.current}
         >
           {screen}
         </ScreenHtml>
