@@ -1,4 +1,5 @@
 import type { PortfolioData } from "./portfolio";
+import { PC_PARTS_WIDTH, PC_SLOTS, type PcPart } from "./pc.ts";
 import { phoneApps } from "./phone.ts";
 
 export type Vec3 = [number, number, number];
@@ -195,7 +196,82 @@ export const MONITOR_SCREEN = fromSketch(1.62, 0.44, 1.5, 1.16, 0.025, 0.62, "#1
 // [indent, width] of each fake code line, top to bottom.
 const CODE_LINES: [number, number][] = [[0, 0.42], [0.06, 0.6], [0.12, 0.34], [0.12, 0.52], [0.06, 0.2], [0, 0.12], [0, 0.48], [0.06, 0.38]];
 const bookshelfCenter: Vec3 = [5.2, 1.3, 0.45];
-const pc = fromSketch(3.0, 0.35, 1.12, 0.38, 0.85, 0.82, "#3a3d47", PLASTIC);
+
+// The PC is laid out square to the room; the Blender build turns it about PC_CENTER, so its glass faces past the bookshelf.
+export const PC_CENTER: Vec3 = [3.26, 1.53, 0.775];
+export const PC_YAW = -Math.PI / 12;
+/** A point given from the PC's centre, in the turned PC. */
+const inPc = (dx: number, dy: number, dz: number): Vec3 => [
+  PC_CENTER[0] + dx * Math.cos(PC_YAW) + dz * Math.sin(PC_YAW),
+  PC_CENTER[1] + dy,
+  PC_CENTER[2] - dx * Math.sin(PC_YAW) + dz * Math.cos(PC_YAW),
+];
+/** The casing's open side, behind the glass. */
+export const PC_OPENING = { center: inPc(0.19, 0, 0), w: 0.81, h: 0.78 };
+/** The glass swings open on its rear edge. */
+export const PC_HINGE = inPc(0.194, 0, -0.425);
+export const PC_DOOR: Box[] = [fromSketch(3.452, 0.35, 1.12, 0.004, 0.85, 0.82, "#8fa3d9", GLOW)];
+
+const PC_PARTS_W = PC_PARTS_WIDTH * PC_OPENING.w;
+/** A box on a component, facing out of the casing: placed from its slot's centre (right, up), `lift` off the board. Round ones are discs. */
+type Chip = [right: number, up: number, w: number, h: number, lift: number, thick: number, color: string, round?: "round"];
+const PC_CHIPS: Record<PcPart, Chip[]> = {
+  cpu: [
+    [0, 0, 0.086, 0.086, 0, 0.012, "#b08a4a"], // pins
+    [0, 0, 0.074, 0.074, 0.012, 0.008, "#4f6b5a"], // substrate
+    [0, 0, 0.054, 0.054, 0.02, 0.012, "#d3d6de"], // lid
+    [-0.018, -0.018, 0.008, 0.008, 0.032, 0.002, "#ffb86b"], // corner mark
+  ],
+  gpu: [
+    [0, -0.006, 0.216, 0.116, 0, 0.03, "#5a6070"], // shroud
+    [-0.053, -0.006, 0.096, 0.096, 0.03, 0.004, "#22242c", "round"],
+    [0.053, -0.006, 0.096, 0.096, 0.03, 0.004, "#22242c", "round"],
+    ...[-0.053, 0.053].flatMap((x): Chip[] => [
+      [x, -0.006, 0.084, 0.012, 0.034, 0.004, "#7a8192"], // blades
+      [x, -0.006, 0.012, 0.084, 0.034, 0.004, "#7a8192"],
+      [x, -0.006, 0.03, 0.03, 0.036, 0.006, "#9be7c4", "round"], // hub
+    ]),
+    [0, 0.06, 0.216, 0.01, 0, 0.032, "#9be7c4"], // light bar
+  ],
+  npu: [
+    ...[-0.045, -0.015, 0.015, 0.045].flatMap((o): Chip[] => [
+      [o, 0, 0.008, 0.16, 0, 0.004, "#8f6fd6"], // traces
+      [0, o, 0.16, 0.008, 0, 0.004, "#8f6fd6"],
+    ]),
+    [0, 0, 0.124, 0.124, 0.004, 0.012, "#3a2f5a"],
+    [0, 0, 0.088, 0.088, 0.016, 0.012, "#6a4fa0"],
+    [0, 0, 0.044, 0.044, 0.028, 0.008, "#e2d2ff"], // core
+  ],
+  ram: [-0.075, -0.025, 0.025, 0.075].flatMap((x): Chip[] => [
+    [x, -0.006, 0.034, 0.092, 0, 0.036, "#4a5f8f"],
+    [x, 0.046, 0.034, 0.012, 0, 0.038, "#9fb8ff"], // light
+  ]),
+  ssd: [
+    [0, 0, 0.2, 0.048, 0, 0.012, "#3f6b5a"],
+    [-0.055, 0, 0.06, 0.034, 0.012, 0.008, "#22242c"],
+    [0.015, 0, 0.06, 0.034, 0.012, 0.008, "#22242c"],
+    [0.072, 0, 0.03, 0.03, 0.012, 0.008, "#7cf0a8"],
+  ],
+  fan: [
+    [0, 0, 0.098, 0.098, 0, 0.012, "#5a6070", "round"],
+    [0, 0, 0.084, 0.084, 0.012, 0.004, "#22242c", "round"],
+    [0, 0, 0.074, 0.014, 0.016, 0.004, "#7a8192"], // blades
+    [0, 0, 0.014, 0.074, 0.016, 0.004, "#7a8192"],
+    [0, 0, 0.028, 0.028, 0.018, 0.006, "#6f8fd6", "round"],
+  ],
+};
+/** The components, down the left of the opening and just behind it, each in its slot. Unlit, so each can light up alone. */
+export const PC_PARTS = Object.fromEntries(
+  PC_SLOTS.map(({ part, share }, i) => {
+    const above = PC_SLOTS.slice(0, i).reduce((sum, s) => sum + s.share, 0);
+    const z = 1.92 - (above + share / 2) * PC_OPENING.h;
+    const y = 1.18 - PC_PARTS_W / 2;
+    const boxes = PC_CHIPS[part].map(([right, up, w, h, lift, thick, color, round]) =>
+      fromSketch(3.38 + lift, y - right - w / 2, z + up - h / 2, thick, w, h, color, round ? { glow: true, part: "plate", radius: w / 2 } : GLOW),
+    );
+    return [part, boxes];
+  }),
+) as Record<PcPart, Box[]>;
 const badgeRail = fromSketch(0, 3.12, 2.74, 0.03, 0.76, 0.07, "#a9744f", WOOD);
 
 /** The badge's strip and lanyard are modelled in this colour; the scene gives each badge its own. */
@@ -219,8 +295,8 @@ const slab = (radius: number): BoxOpts => ({ glow: true, part: "slab", radius })
 export const PHONE_BODY = fromSketch(1.26, 1.0, 1.12, 0.16, 0.325, 0.013, "#2b2b31", slab(0.022));
 export const PHONE_SCREEN = fromSketch(1.266, 1.006, 1.134, 0.148, 0.313, 0.002, "#1f2c4a", slab(0.016));
 
-/** The monitor has no fixed pose: its poses follow the viewport (monitorListPose, screenFacingPose). */
-export const OBJECTS: { showcase: { boxes: Box[] } } & Record<Exclude<RoomId, "showcase">, { boxes: Box[]; camera: CameraPose }> = {
+/** The monitor and the PC have no fixed pose: theirs follow the viewport (monitorListPose, screenFacingPose, pcPose). */
+export const OBJECTS: Record<"showcase" | "stack", { boxes: Box[] }> & Record<Exclude<RoomId, "showcase" | "stack">, { boxes: Box[]; camera: CameraPose }> = {
   about: {
     boxes: [
       fromSketch(4.6, 0.2, 0, 0.05, 0.5, 2.6, "#8a5e41", WOOD), // side
@@ -249,20 +325,23 @@ export const OBJECTS: { showcase: { boxes: Box[] } } & Record<Exclude<RoomId, "s
   },
   stack: {
     boxes: [
-      pc,
-      fromSketch(3.38, 0.4, 1.17, 0.006, 0.75, 0.72, "#1a1d26", { mat: "glass" }), // side glass
-      fromSketch(3.386, 1.06, 1.2, 0.004, 0.02, 0.66, "#b48cff", GLOW), // RGB strip
-      fromSketch(3.386, 0.48, 1.45, 0.01, 0.5, 0.07, "#4a4f5c", METAL), // GPU
-      fromSketch(3.386, 0.48, 1.44, 0.006, 0.5, 0.008, "#9be7c4", GLOW), // GPU light bar
-      fromSketch(3.386, 0.72, 1.66, 0.01, 0.16, 0.16, "#4a4f5c", METAL), // CPU cooler
-      fromSketch(3.396, 0.76, 1.7, 0.004, 0.08, 0.08, "#6f8fd6", GLOW), // cooler ring
-      fromSketch(3.02, 1.2, 1.14, 0.34, 0.01, 0.78, "#2a2c34", PLASTIC), // front panel
-      ...Array.from({ length: 6 }, (_, i) => fromSketch(3.07, 1.21, 1.3 + i * 0.07, 0.24, 0.003, 0.02, "#0a0a0d", PLASTIC)), // vents
-      fromSketch(3.17, 1.21, 1.86, 0.04, 0.006, 0.03, "#7cf0a8", GLOW), // power button
-      fromSketch(3.08, 1.21, 1.8, 0.04, 0.004, 0.015, "#050506"), // USB
-      fromSketch(3.26, 1.21, 1.8, 0.04, 0.004, 0.015, "#050506"), // USB
+      fromSketch(3.07, 0.35, 1.12, 0.02, 0.85, 0.82, "#3a3d47", PLASTIC), // far side
+      fromSketch(3.07, 0.35, 1.92, 0.38, 0.85, 0.02, "#3a3d47", PLASTIC), // roof
+      fromSketch(3.07, 0.35, 1.12, 0.38, 0.85, 0.02, "#3a3d47", PLASTIC), // floor
+      fromSketch(3.07, 0.35, 1.12, 0.38, 0.02, 0.82, "#3a3d47", PLASTIC), // rear
+      fromSketch(3.07, 1.18, 1.12, 0.38, 0.02, 0.82, "#3a3d47", PLASTIC), // front
+      fromSketch(3.09, 0.37, 1.14, 0.004, 0.81, 0.78, "#15161c", PLASTIC), // dark lining
+      fromSketch(3.09, 0.37, 1.14, 0.35, 0.004, 0.78, "#15161c", PLASTIC),
+      fromSketch(3.09, 1.176, 1.14, 0.35, 0.004, 0.78, "#15161c", PLASTIC),
+      fromSketch(3.09, 0.37, 1.14, 0.35, 0.81, 0.004, "#15161c", PLASTIC),
+      fromSketch(3.09, 0.37, 1.916, 0.35, 0.81, 0.004, "#15161c", PLASTIC),
+      fromSketch(3.09, 1.176 - PC_PARTS_W, 1.144, 0.29, PC_PARTS_W, 0.772, "#1d222e", PLASTIC), // board the components sit on
+      fromSketch(3.09, 1.2, 1.14, 0.34, 0.01, 0.78, "#2a2c34", PLASTIC), // front panel
+      ...Array.from({ length: 6 }, (_, i) => fromSketch(3.14, 1.21, 1.3 + i * 0.07, 0.24, 0.003, 0.02, "#0a0a0d", PLASTIC)), // vents
+      fromSketch(3.24, 1.21, 1.86, 0.04, 0.006, 0.03, "#7cf0a8", GLOW), // power button
+      fromSketch(3.15, 1.21, 1.8, 0.04, 0.004, 0.015, "#050506"), // USB
+      fromSketch(3.33, 1.21, 1.8, 0.04, 0.004, 0.015, "#050506"), // USB
     ],
-    camera: cameraFor(pc.position, [2.2, 1, 2.6]),
   },
   experience: {
     boxes: [badgeRail],
@@ -299,6 +378,13 @@ export function screenFacingPose(screen: Box, fovDeg: number, aspect: number, fi
   const d = fitDistance(w, h, fovDeg, aspect, fill);
   const [x, y, z] = screen.position;
   return { position: [x, y, z + depth / 2 + d], target: screen.position };
+}
+
+/** Camera straight in front of the PC's opening, close enough that it fills `fill` of the limiting viewport axis. */
+export function pcPose(aspect: number, fill: number): CameraPose {
+  const { center, w, h } = PC_OPENING;
+  const d = fitDistance(w, h, CAMERA_FOV, aspect, fill);
+  return { position: [center[0] + Math.cos(PC_YAW) * d, center[1], center[2] - Math.sin(PC_YAW) * d], target: center };
 }
 
 /** Height (px) at the top of the viewport that the HUD bar takes. */

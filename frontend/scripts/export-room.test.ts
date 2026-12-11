@@ -1,12 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { PC_SLOTS } from "../lib/pc.ts";
 import { DECOR, MONITOR_SCREEN, PHONE_BODY, PHONE_SCREEN, ROOM_ORDER, type Part } from "../lib/room.ts";
 import { roomSpec } from "./export-room.ts";
 
-test("roomSpec has decor plus every RoomId, anchors match room.ts", () => {
+test("roomSpec has every group, anchors match room.ts", () => {
   const s = roomSpec();
-  assert.deepEqual(Object.keys(s.groups).sort(), [...ROOM_ORDER, "badge", "decor"].sort());
+  assert.deepEqual(Object.keys(s.groups).sort(), [...ROOM_ORDER, "badge", "decor", "pc_door", ...PC_SLOTS.map((s) => `pc_${s.part}`)].sort());
   assert.equal(s.groups.decor, DECOR);
   assert.deepEqual(s.anchors.phoneBody, PHONE_BODY);
   assert.deepEqual(s.anchors.phoneScreen, PHONE_SCREEN);

@@ -13,11 +13,13 @@ import dynamic from "next/dynamic";
 import { SceneBoundary } from "@/components/scene/SceneBoundary";
 import { MonitorScreen } from "@/components/desktop/MonitorScreen";
 import { BadgeScreen } from "@/components/badge/BadgeScreen";
+import { PcScreen } from "@/components/pc/PcScreen";
 import { PhoneScreen } from "@/components/phone/PhoneScreen";
 import { hireMeHref, resumeHref, type ContentItem, type PortfolioData } from "@/lib/portfolio";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { useWebGL } from "@/hooks/useWebGL";
 import { sortJobs } from "@/lib/badges";
+import { stackRows, type PcPart } from "@/lib/pc";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { activeRoomIds, ROOM_LABELS, type RoomId } from "@/lib/room";
 import { SCENE_TIMEOUT_MS, shouldLeaveSplash, SPLASH_MIN_MS } from "@/lib/splash";
@@ -73,6 +75,13 @@ export function HomeClient({ portfolio }: HomeClientProps) {
   const [screenMounted, setScreenMounted] = useState(false);
   const [phoneMounted, setPhoneMounted] = useState(false);
   const [badgesMounted, setBadgesMounted] = useState(false);
+  const [pcMounted, setPcMounted] = useState(false);
+  // The PC component pointed at in its list.
+  const [hotPart, setHotPart] = useState<PcPart | null>(null);
+  const pcRows = useMemo(() => stackRows(portfolio.items.stack.stack, portfolio.siteConfig.categoryLabels), [portfolio]);
+  const pcFilled = useMemo(() => pcRows.map((r) => r.part), [pcRows]);
+  if (focus === "stack" && !pcMounted) setPcMounted(true);
+  if (focus !== "stack" && hotPart !== null) setHotPart(null);
   // The ID badge to hold: the newest, unless one on the wall was clicked.
   const [badge, setBadge] = useState(0);
   const jobs = useMemo(() => sortJobs(portfolio.items.about?.experiences), [portfolio]);
@@ -81,9 +90,10 @@ export function HomeClient({ portfolio }: HomeClientProps) {
   if (focus === "showcase" && !screenMounted) setScreenMounted(true);
   if (focus === "contact" && !phoneMounted) setPhoneMounted(true);
   // Leaving the HUD (resize, toggle) drops whatever was open so it can't resurface later.
-  if (!showHUD && (focus != null || screenMounted || phoneMounted || badgesMounted)) {
+  if (!showHUD && (focus != null || screenMounted || phoneMounted || badgesMounted || pcMounted)) {
     setFocus(null);
     setBadgesMounted(false);
+    setPcMounted(false);
     setPhoneMounted(false);
     setScreenMounted(false);
     setProjectId(null);
@@ -102,6 +112,7 @@ export function HomeClient({ portfolio }: HomeClientProps) {
     setArrived(at);
     if (at !== "contact") setPhoneMounted(false);
     if (at !== "experience") setBadgesMounted(false);
+    if (at !== "stack") setPcMounted(false);
     if (at === "showcase") return;
     setScreenMounted(false);
     setProjectId(null);
@@ -111,8 +122,10 @@ export function HomeClient({ portfolio }: HomeClientProps) {
   const phoneOpen = onPhone && arrived === "contact";
   const onBadges = focus === "experience";
   const badgeOpen = onBadges && arrived === "experience";
+  const onPc = focus === "stack";
+  const pcOpen = onPc && arrived === "stack";
   // These show themselves in the scene instead of in the side panel.
-  const inScene = onMonitor || onPhone || onBadges;
+  const inScene = onMonitor || onPhone || onBadges || onPc;
   // Mid-flight their screens ignore clicks, so a double-click on one lands on the canvas: not meant for what is there.
   const settling = inScene && arrived !== focus;
   // The phone stops buzzing on the desk once it has been picked up.
@@ -236,6 +249,21 @@ export function HomeClient({ portfolio }: HomeClientProps) {
                     />
                   ))
                 : null,
+            }}
+            pc={{
+              filled: pcFilled,
+              hot: hotPart,
+              ready: pcOpen,
+              screen: pcMounted ? (
+                <PcScreen
+                  rows={pcRows}
+                  aiNote={portfolio.items.stack.aiNote}
+                  ready={pcOpen}
+                  visible={onPc}
+                  hot={hotPart}
+                  onHot={setHotPart}
+                />
+              ) : null,
             }}
             onSelect={(id) => {
               if (!settling) setFocus(id);

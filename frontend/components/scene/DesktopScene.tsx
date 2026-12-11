@@ -18,6 +18,9 @@ import {
   OBJECTS,
   ORBIT_LIMITS,
   OVERVIEW,
+  PC_OPENING,
+  PC_YAW,
+  pcPose,
   PHONE_BODY,
   PHONE_SCREEN,
   ROOM_ORDER,
@@ -28,7 +31,9 @@ import {
   type RoomId,
   type Vec3,
 } from "@/lib/room";
-import { cloneBadge, setLit, useRoomModel } from "./useRoomModel";
+import { pcSize, type PcPart } from "@/lib/pc";
+import { PcRig, type PcRigProps } from "./PcRig";
+import { cloneBadge, setLit, useRoomModel, type RoomModel } from "./useRoomModel";
 import { heldPosition, heldSize } from "@/lib/held";
 import { BUZZ_EVERY_MS, BUZZ_FOR_MS, PHONE_ASPECT, phoneSize, shouldBuzz } from "@/lib/phone";
 
@@ -42,6 +47,17 @@ interface BadgesState {
   onPick: (i: number) => void;
 }
 
+interface PcState {
+  /** The list laid over the open casing; null while it is closed. */
+  screen: ReactNode;
+  /** Components with skills to show. */
+  filled: PcPart[];
+  /** The component pointed at in the list. */
+  hot: PcPart | null;
+  /** The camera has arrived at the PC. */
+  ready: boolean;
+}
+
 interface DesktopSceneProps {
   active: RoomId[];
   labels: Record<RoomId, string>;
@@ -53,6 +69,7 @@ interface DesktopSceneProps {
   /** What the phone shows; null leaves its idle picture. */
   phoneScreen: ReactNode;
   badges: BadgesState;
+  pc: PcState;
   onSelect: (id: RoomId) => void;
   onBackgroundClick: (e: MouseEvent) => void;
   /** Called when the WebGL context is lost so the page can fall back to Standard View. */
@@ -144,6 +161,24 @@ function MonitorHtml({ portal, children }: Pick<ScreenHtmlProps, "portal" | "chi
   const { width, height } = useThree((s) => s.size);
   return (
     <ScreenHtml portal={portal} position={MONITOR_GLASS} worldWidth={MONITOR_SCREEN.size[0]} layoutWidth={screenSize(width, height).width}>
+      {children}
+    </ScreenHtml>
+  );
+}
+
+function PcHtml({ portal, ready, children }: Pick<ScreenHtmlProps, "portal" | "children"> & { ready: boolean }) {
+  const { width, height } = useThree((s) => s.size);
+  const size = pcSize(width, height);
+  return (
+    <ScreenHtml
+      portal={portal}
+      position={PC_OPENING.center}
+      rotation={[0, Math.PI / 2 + PC_YAW, 0]}
+      // Scaled by height, the side pcSize fits; pixel snapping leaves the width a hair off.
+      worldWidth={(PC_OPENING.h * size.width) / size.height}
+      layoutWidth={size.width}
+      isFlat={() => ready}
+    >
       {children}
     </ScreenHtml>
   );
@@ -348,6 +383,7 @@ function RoomObject({
   onSelect,
   phone,
   badges,
+  pc,
 }: {
   id: RoomId;
   node: Object3D;
@@ -358,6 +394,8 @@ function RoomObject({
   phone?: PhoneProps;
   /** Only for "experience": the badges on the rail. */
   badges?: BadgesProps;
+  /** Only for "stack": the PC's loose pieces. */
+  pc?: PcRigProps & { model: RoomModel["pc"] };
   /** False while a panel is open: the camera is framed on an object and the label would sit over it. */
   showLabel: boolean;
   onSelect: (id: RoomId) => void;
@@ -407,7 +445,7 @@ function RoomObject({
       }
     : {};
 
-  const lit = clickable && hovered;
+  const lit = clickable && hovered && !pc?.open;
   useEffect(() => {
     if (!phone) setLit(node, lit);
   }, [node, lit, phone]);
@@ -415,6 +453,7 @@ function RoomObject({
     <group {...handlers}>
       {phone ? <PhoneRig node={node} lit={lit} {...phone} /> : <primitive object={node} />}
       {badges && Array.from({ length: badges.count }, (_, i) => <BadgeRig key={i} index={i} lit={lit} {...badges} />)}
+      {pc && <PcRig lit={lit} {...pc} />}
       {lit && showLabel && (
         <Html position={labelAt} center pointerEvents="none" zIndexRange={[5, 0]}>
           <span className="pointer-events-none whitespace-nowrap rounded-sm border border-line bg-surface/90 px-2 py-1 font-mono text-xs text-text-primary">
@@ -444,8 +483,9 @@ function CameraRig({
   onArrive?: (focus: RoomId | null) => void;
 }) {
   const { width, height } = useThree((s) => s.size);
-  // The monitor's poses follow the viewport, so its HTML lands at a readable size.
+  // The monitor's and the PC's poses follow the viewport, so its HTML lands at a readable size.
   const pose = useMemo(() => {
+    if (focus === "stack") return pcPose(width / height, pcSize(width, height).fill);
     if (focus !== "showcase") return focus ? OBJECTS[focus].camera : OVERVIEW;
     const fills = monitorFills(width, height);
     const aspect = width / height;
@@ -529,8 +569,9 @@ function Room({
   onSelect,
   phone,
   badges,
+  pc,
   onReady,
-}: Pick<DesktopSceneProps, "active" | "labels" | "focus" | "onSelect" | "onReady"> & { phone: PhoneProps; badges: Omit<BadgesProps, "template"> }) {
+}: Pick<DesktopSceneProps, "active" | "labels" | "focus" | "onSelect" | "onReady"> & { phone: PhoneProps; badges: Omit<BadgesProps, "template">; pc: PcRigProps }) {
   const model = useRoomModel();
   const onReadyRef = useRef(onReady);
   useEffect(() => {
@@ -553,6 +594,7 @@ function Room({
           onSelect={onSelect}
           phone={id === "contact" ? phone : undefined}
           badges={id === "experience" ? { ...badges, template: model.badge } : undefined}
+          pc={id === "stack" ? { ...pc, model: model.pc } : undefined}
         />
       ))}
     </>
@@ -571,6 +613,7 @@ export function DesktopScene({
   screen,
   phoneScreen,
   badges,
+  pc,
   onSelect,
   onBackgroundClick,
   onContextLost,
@@ -650,11 +693,18 @@ export function DesktopScene({
                 portal,
               }}
               badges={{ ...badges, focus, reducedMotion, onArrive: onLanded, portal }}
+              pc={{ open: focus === "stack", filled: pc.filled, hot: pc.hot, reducedMotion }}
               onReady={onReady}
             />
           </Suspense>
 
           {screen && <MonitorHtml portal={portal}>{screen}</MonitorHtml>}
+
+          {pc.screen && (
+            <PcHtml portal={portal} ready={pc.ready}>
+              {pc.screen}
+            </PcHtml>
+          )}
 
           <CameraRig focus={focus} detail={detail} reducedMotion={reducedMotion} onArrive={onCameraArrive} />
 

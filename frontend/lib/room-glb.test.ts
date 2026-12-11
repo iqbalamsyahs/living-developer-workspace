@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { readGlbJson, type GltfJson } from "./glb.ts";
-import { BADGE, type Box, GLOW_PREFIX, MONITOR_SCREEN, PHONE_BODY, PHONE_SCREEN, ROOM_ORDER, type Vec3 } from "./room.ts";
+import { PC_SLOTS } from "./pc.ts";
+import { BADGE, type Box, GLOW_PREFIX, MONITOR_SCREEN, PC_HINGE, PHONE_BODY, PHONE_SCREEN, ROOM_ORDER, type Vec3 } from "./room.ts";
 
 const buf = readFileSync(new URL("../public/models/room.glb", import.meta.url));
 const json: GltfJson = readGlbJson(buf);
@@ -44,14 +45,16 @@ function assertBoxClose(got: { min: Vec3; max: Vec3 }, want: Box, eps: number) {
 
 test("room.glb is within the 3 MB budget", () => assert.ok(buf.byteLength <= 3 * 1024 * 1024, `${buf.byteLength} bytes`));
 
-test("root nodes are decor, the badge template and every RoomId", () => {
+test("root nodes are decor, the badge template, the PC's loose pieces and every RoomId", () => {
   const roots = json.scenes[0].nodes.map((i) => json.nodes[i].name).sort();
-  assert.deepEqual(roots, [...ROOM_ORDER, "badge", "decor"].sort());
+  assert.deepEqual(roots, [...ROOM_ORDER, "badge", "decor", "pc_door", ...PC_SLOTS.map((s) => `pc_${s.part}`)].sort());
 });
 
 test("contact pivot sits on PHONE_BODY", () => assertClose(json.nodes[indexOf("contact")].translation ?? [0, 0, 0], PHONE_BODY.position, 1e-4, "contact"));
 
 test("badge pivot sits on its card", () => assertClose(json.nodes[indexOf("badge")].translation ?? [0, 0, 0], BADGE[0].position, 1e-4, "badge"));
+
+test("pc_door pivot sits on its hinge", () => assertClose(json.nodes[indexOf("pc_door")].translation ?? [0, 0, 0], PC_HINGE, 1e-4, "pc_door"));
 
 test("monitor_screen bounds match MONITOR_SCREEN", () => assertBoxClose(worldBounds("monitor_screen"), MONITOR_SCREEN, 0.005));
 

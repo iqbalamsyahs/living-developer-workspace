@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, type ReactNode } from "react";
 import { AboutModalContent } from "@/components/modal/AboutModalContent";
-import { StackModalContent } from "@/components/modal/StackModalContent";
 import { ROOM_LABELS, type RoomId } from "@/lib/room";
 import type { PortfolioData } from "@/lib/portfolio";
 
@@ -14,14 +13,14 @@ interface RoomPanelProps {
   onOpenItem: (itemId: string) => void;
 }
 
-/** Right-hand content panel for the focused room object. The monitor, the phone and the ID badges show their own screens instead. */
+/** Right-hand content panel for the focused room object. The monitor, the PC, the phone and the ID badges show their own screens instead. */
 export function RoomPanel({ id, portfolio, onClose, onOpenItem }: RoomPanelProps) {
   const ref = useRef<HTMLElement>(null);
   useEffect(() => {
     ref.current?.querySelector("button")?.focus();
   }, [id]);
 
-  const { items, journalEntries, siteConfig } = portfolio;
+  const { items, journalEntries } = portfolio;
   let body: ReactNode;
   switch (id) {
     case "about":
@@ -53,9 +52,6 @@ export function RoomPanel({ id, portfolio, onClose, onOpenItem }: RoomPanelProps
           )}
         </AboutModalContent>
       );
-      break;
-    case "stack":
-      body = <StackModalContent content={items.stack} categoryLabels={siteConfig.categoryLabels} onClose={onClose} />;
       break;
   }
 

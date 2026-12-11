@@ -329,7 +329,7 @@ def cable(name, points, radius=0.007):
 def cables():
     """Monitor and PC cables dropping behind the desk to the floor."""
     mon = cable("prop_cable_monitor", [[2.2, 1.5, 0.27], [2.2, 1.2, 0.22], [2.25, 1.13, 0.22], [2.3, 0.6, 0.23], [2.5, 0.01, 0.12]])
-    pc = cable("prop_cable_pc", [[3.19, 1.4, 0.36], [3.2, 1.2, 0.26], [3.15, 0.5, 0.25], [2.9, 0.01, 0.12]])
+    pc = cable("prop_cable_pc", [[3.37, 1.4, 0.37], [3.35, 1.2, 0.26], [3.15, 0.5, 0.25], [2.9, 0.01, 0.12]])
     return [(mon, "#141418", "plastic"), (pc, "#141418", "plastic")]
 
 

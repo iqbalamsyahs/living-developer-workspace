@@ -77,16 +77,22 @@ def clear_scene():
 def build(spec):
     anchors = spec["anchors"]
     named = {"monitor_screen": anchors["monitorScreen"], "phone_screen": anchors["phoneScreen"]}
-    pivots = {"contact": anchors["phoneBody"], "badge": anchors["badge"]}
+    pivots = {"contact": anchors["phoneBody"]["position"], "badge": anchors["badge"]["position"], "pc_door": anchors["pcHinge"]}
     for group, boxes in spec["groups"].items():
         root = bpy.data.objects.new(group, None)
         bpy.context.scene.collection.objects.link(root)
         if group in pivots:
-            root.location = shapes.to_bl(pivots[group]["position"])
+            root.location = shapes.to_bl(pivots[group])
         for i, b in enumerate(boxes):
             name = next((n for n, a in named.items() if same_box(a, b)), f"{group}_{i}")
             obj = shapes.build(name, b)
             obj.data.materials.append(material(b))
+            turn = spec["turns"].get(group)
+            if turn:
+                # The mesh is turned, not the node: join() applies it, and nodes keep translation only.
+                pivot = shapes.to_bl(turn["pivot"])
+                obj.location = pivot + Matrix.Rotation(turn["yaw"], 3, "Z") @ (obj.location - pivot)
+                obj.rotation_euler.z = turn["yaw"]
             obj.parent = root
             obj.location = obj.location - root.location
     decor = bpy.data.objects["decor"]
@@ -384,8 +390,9 @@ def main():
     build(spec)
     lights()
     baked = merge_groups()
-    # These get picked up: baked in, their shadow and bounce would stay behind.
-    lifted = [o for name in ("contact", "badge") for o in bpy.data.objects[name].children]
+    # These move or light up on their own: baked in, their shadow and bounce would stay behind.
+    loose = ["contact", "badge", *(g for g in spec["groups"] if g.startswith("pc_"))]
+    lifted = [o for name in loose for o in bpy.data.objects[name].children]
     for o in lifted:
         o.hide_render = True
     if "--no-bake" not in ARGS:

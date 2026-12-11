@@ -24,6 +24,10 @@ export const PC_SLOTS: PcSlot[] = [
 /** Share of the casing's width that the components take, on its left. */
 export const PC_PARTS_WIDTH = 0.3;
 
+/** Opening the PC: when the first component and its row light up, and how long after that each next one does (ms). */
+export const PC_LIGHT_MS = 600;
+export const PC_LIGHT_STEP_MS = 100;
+
 /** Width / height of the casing's opening (PC_OPENING in lib/room.ts). */
 export const PC_ASPECT = 0.81 / 0.78;
 

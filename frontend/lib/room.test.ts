@@ -2,9 +2,10 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { BADGE_ASPECT } from "./badges.ts";
 import { monitorFills } from "./desktop.ts";
+import { PC_ASPECT } from "./pc.ts";
 import { PHONE_ASPECT } from "./phone.ts";
 import { buildPortfolio } from "./portfolio.ts";
-import { activeRoomIds, advanceFlight, BADGE, CAMERA_FOV, clampTarget, easeInOut, monitorListPose, fitDistance, fromSketch, MONITOR_SCREEN, OBJECTS, ORBIT_LIMITS, OVERVIEW, PHONE_BODY, PHONE_SCREEN, ROOM_ORDER, screenFacingPose, stepFlight } from "./room.ts";
+import { activeRoomIds, advanceFlight, BADGE, CAMERA_FOV, clampTarget, easeInOut, monitorListPose, fitDistance, fromSketch, MONITOR_SCREEN, OBJECTS, ORBIT_LIMITS, OVERVIEW, PC_CENTER, PC_OPENING, PC_YAW, pcPose, PHONE_BODY, PHONE_SCREEN, ROOM_ORDER, screenFacingPose, stepFlight } from "./room.ts";
 
 test("fromSketch maps sketch (x,y floor; z up) to a centered three.js box", () => {
   const b = fromSketch(0, 0, -0.2, 6, 6, 0.2, "#6b4a3a");
@@ -130,3 +131,29 @@ test("badges.ts aspect matches the modelled card, which hangs under the rail", (
   assert.ok(Math.abs(BADGE_ASPECT - w / h) < 1e-9);
   assert.equal(OBJECTS.experience.boxes[0].position[2], BADGE[0].position[2]);
 });
+
+test("pcPose faces the opening head-on, clear of the bookshelf", () => {
+  for (const aspect of [8 / 7, 16 / 9, 2.4]) {
+    const { position: p, target: t } = pcPose(aspect, 0.84);
+    assert.deepEqual(t, PC_OPENING.center);
+    const d = fitDistance(PC_OPENING.w, PC_OPENING.h, CAMERA_FOV, aspect, 0.84);
+    [Math.cos(PC_YAW) * d, 0, -Math.sin(PC_YAW) * d].forEach((v, k) => assert.ok(Math.abs(p[k] - t[k] - v) < 1e-9));
+    // Right edge of the view, where it crosses the shelf's front (z 0.7), stays left of the shelf (x 4.6).
+    const half = d * Math.tan((CAMERA_FOV * Math.PI) / 360) * aspect;
+    const edge = [t[0] - Math.sin(PC_YAW) * half, t[2] - Math.cos(PC_YAW) * half];
+    const s = (p[2] - 0.7) / (p[2] - edge[1]);
+    assert.ok(p[0] + (edge[0] - p[0]) * s < 4.6);
+  }
+});
+
+test("the turned PC stays on the desk and off the mouse pad", () => {
+  const corners = [[-1, -1], [-1, 1], [1, -1], [1, 1]].map(([a, b]) => {
+    const dx = a * 0.19, dz = b * 0.425;
+    return [PC_CENTER[0] + dx * Math.cos(PC_YAW) + dz * Math.sin(PC_YAW), PC_CENTER[2] - dx * Math.sin(PC_YAW) + dz * Math.cos(PC_YAW)];
+  });
+  for (const [x, z] of corners) assert.ok(x < 3.6 && x > 2.9 && z > 0.2 && z < 1.4);
+  const [rear, front] = corners;
+  assert.ok(front[0] + ((rear[0] - front[0]) * (front[1] - 1.08)) / (front[1] - rear[1]) >= 2.98);
+});
+
+test("the PC's opening matches pc.ts", () => assert.ok(Math.abs(PC_OPENING.w / PC_OPENING.h - PC_ASPECT) < 1e-9));

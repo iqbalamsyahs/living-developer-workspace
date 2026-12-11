@@ -3,6 +3,7 @@
 import { useEffect, useMemo } from "react";
 import { useGLTF } from "@react-three/drei";
 import { Box3, Color, type Material, type Mesh, MeshBasicMaterial, type MeshStandardMaterial, type Object3D, Vector3 } from "three";
+import { PC_SLOTS, type PcPart } from "@/lib/pc";
 import { BADGE_TINT, GLOW_PREFIX, ROOM_GLB, ROOM_ORDER, type RoomId, type Vec3 } from "@/lib/room";
 
 const DRACO = "/draco/";
@@ -14,6 +15,8 @@ export interface RoomModel {
   objects: Record<RoomId, Object3D>;
   /** One ID badge, cloned per job (cloneBadge). */
   badge: Object3D;
+  /** The PC's loose pieces: its glass side, pivoting on the hinge, and the components behind it. */
+  pc: { door: Object3D; parts: Record<PcPart, Object3D> };
   /** Top-centre of each object in world space, where its hover label sits. */
   labels: Record<RoomId, Vec3>;
 }
@@ -37,14 +40,19 @@ function unlit(source: Material): MeshBasicMaterial {
   return m;
 }
 
-/** Brightens every material under `node` while it is hovered (unlit materials have no light to react to). */
-export function setLit(node: Object3D, lit: boolean) {
+/** Scales the colour of every material under `node` (unlit materials have no light to react to). */
+export function setBrightness(node: Object3D, baked: number, glowing = baked) {
   node.traverse((o) => {
     if (!isMesh(o)) return;
     const m = o.material as MeshBasicMaterial;
     const { glow, base } = m.userData as Swapped;
-    m.color.copy(base).multiplyScalar(lit ? (glow ? HOVER_GLOW : HOVER) : 1);
+    m.color.copy(base).multiplyScalar(glow ? glowing : baked);
   });
+}
+
+/** Brightens `node` while it is hovered. */
+export function setLit(node: Object3D, lit: boolean) {
+  setBrightness(node, lit ? HOVER : 1, lit ? HOVER_GLOW : 1);
 }
 
 /** A badge of its own, so each can light up alone, with its strip and lanyard in `strip`. */
@@ -91,7 +99,16 @@ export function useRoomModel(): RoomModel {
     objects.contact.position.set(0, 0, 0);
     const badge = find("badge");
     badge.position.set(0, 0, 0);
-    return { decor: find("decor"), objects, badge, labels, swapped };
+    // PcRig places the door. Clicks go through the glass: swung open, it must not count as the PC.
+    const door = find("pc_door");
+    door.position.set(0, 0, 0);
+    door.traverse((o) => {
+      if (!isMesh(o)) return;
+      Object.assign(o.material, { transparent: true, opacity: 0.08, depthWrite: false });
+      o.raycast = () => {};
+    });
+    const parts = Object.fromEntries(PC_SLOTS.map(({ part }) => [part, find(`pc_${part}`)])) as Record<PcPart, Object3D>;
+    return { decor: find("decor"), objects, badge, pc: { door, parts }, labels, swapped };
   }, [scene]);
 
   // The source materials and the shared atlas stay in useGLTF's cache; only the clones are ours.
