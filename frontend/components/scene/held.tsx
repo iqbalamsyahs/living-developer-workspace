@@ -1,5 +1,5 @@
-import { useRef, type ReactNode, type RefObject } from "react";
-import { useFrame } from "@react-three/fiber";
+import { useCallback, useRef, type ReactNode, type RefObject } from "react";
+import { useFrame, useThree } from "@react-three/fiber";
 import { Html } from "@react-three/drei";
 import { Matrix4, Quaternion, Vector3 } from "three";
 import { heldPosition } from "@/lib/held";
@@ -20,6 +20,15 @@ export interface ScreenHtmlProps {
 /** Live HTML stretched over a screen in the room. */
 export function ScreenHtml({ portal, position, rotation, worldWidth, layoutWidth, isFlat, children }: ScreenHtmlProps) {
   const contentRef = useRef<HTMLDivElement>(null);
+  const invalidate = useThree((s) => s.invalidate);
+  // drei mounts this on its own time: a canvas that had already gone still would never put it in place.
+  const mountContent = useCallback(
+    (el: HTMLDivElement | null) => {
+      contentRef.current = el;
+      if (el) invalidate(2);
+    },
+    [invalidate],
+  );
   // At rest the 3D matrices cancel out but for rounding, which is enough for Chrome to draw the screen at 1x and
   // blur it on high-density displays. Put it in the same place without them. Runs after drei's own frame.
   useFrame(({ size }) => {
@@ -32,7 +41,7 @@ export function ScreenHtml({ portal, position, rotation, worldWidth, layoutWidth
   });
   return (
     <Html
-      ref={contentRef}
+      ref={mountContent}
       transform
       portal={portal as RefObject<HTMLDivElement>}
       position={position}
