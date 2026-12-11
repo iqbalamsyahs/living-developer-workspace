@@ -531,8 +531,8 @@ export function DesktopScene({
                 reducedMotion,
                 buzz: shouldBuzz({ focus, contactActive: active.includes("contact"), reducedMotion, openedOnce: contactOpenedOnce }),
                 onArrive: onPhoneArrive,
-              screen: phoneScreen,
-              portal,
+                screen: phoneScreen,
+                portal,
               }}
               onReady={onReady}
             />

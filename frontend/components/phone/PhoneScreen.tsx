@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { Availability, Contact, RawImage } from "@/lib/portfolio";
-import { phoneApps, phoneSize, type PhoneAppId } from "@/lib/phone";
+import { isUnlockSwipe, phoneApps, phoneSize, type PhoneAppId } from "@/lib/phone";
 import { tryFormatLocalDate, zoneLabel } from "@/lib/time";
 import { useLocalTime } from "@/hooks/useLocalTime";
 import { MailApp, MessagesApp } from "@/components/phone/PhoneApps";
@@ -66,6 +66,10 @@ export function PhoneScreen({ name, contact, availability, photo, ready, visible
     setApp(null);
   };
 
+  // Swiping up unlocks from anywhere on the lock screen, its buttons and the Home bar included.
+  const swipe = useRef<{ x: number; y: number; moved: boolean } | null>(null);
+  const swallowClick = useRef(false);
+
   useEffect(() => {
     if (locked) return;
     const id = setTimeout(() => setHomeReady(true), UNLOCK_MS);
@@ -107,6 +111,32 @@ export function PhoneScreen({ name, contact, availability, photo, ready, visible
       aria-label="Phone"
       tabIndex={-1}
       inert={!ready}
+      onPointerDown={(e) => {
+        swallowClick.current = false;
+        swipe.current = locked ? { x: e.clientX, y: e.clientY, moved: false } : null;
+      }}
+      onPointerMove={(e) => {
+        const s = swipe.current;
+        if (!s || s.moved || Math.hypot(e.clientX - s.x, e.clientY - s.y) < 8) return;
+        // A drag, not a click: follow it off the screen, and keep it from pressing what it started on.
+        s.moved = swallowClick.current = true;
+        e.currentTarget.setPointerCapture(e.pointerId);
+      }}
+      onPointerUp={(e) => {
+        const s = swipe.current;
+        swipe.current = null;
+        if (s?.moved && isUnlockSwipe(e.clientX - s.x, e.clientY - s.y)) goHome();
+      }}
+      onPointerCancel={() => {
+        swipe.current = null;
+      }}
+      onClickCapture={(e) => {
+        // detail 0 is a keyboard click.
+        if (!swallowClick.current || e.detail === 0) return;
+        swallowClick.current = false;
+        e.preventDefault();
+        e.stopPropagation();
+      }}
       className={`relative overflow-hidden bg-background text-text-primary outline-none transition-opacity ease-in-out motion-reduce:transition-none ${
         visible ? "opacity-100 delay-600 duration-450 starting:opacity-0" : "opacity-0 duration-350"
       }`}
@@ -162,7 +192,7 @@ export function PhoneScreen({ name, contact, availability, photo, ready, visible
         <span>{locked ? "" : time}</span>
         <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-primary" />
       </div>
-      <button type="button" aria-label="Home" onClick={goHome} className="absolute bottom-0 left-1/2 -translate-x-1/2 px-4 py-2.5">
+      <button type="button" aria-label="Home" onClick={goHome} className="absolute bottom-0 left-1/2 touch-none -translate-x-1/2 px-4 py-2.5">
         <span aria-hidden="true" className="block h-1 w-24 rounded-full bg-text-primary/60" />
       </button>
     </div>

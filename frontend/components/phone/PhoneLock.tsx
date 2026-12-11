@@ -1,8 +1,7 @@
 "use client";
 
-import { useRef } from "react";
 import { EnvelopeClosedIcon, LinkedInLogoIcon, LockOpen1Icon } from "@radix-ui/react-icons";
-import { greeting, isUnlockSwipe, type PhoneApp, type PhoneAppId } from "@/lib/phone";
+import { greeting, type PhoneApp, type PhoneAppId } from "@/lib/phone";
 
 /** Night purple to lamp amber, behind the lock and home screens. */
 export const WALLPAPER = "bg-[radial-gradient(120%_55%_at_50%_108%,#ffb86b66,transparent_70%),linear-gradient(#0f0d17,#2a1840_65%,#3a2008)]";
@@ -25,9 +24,8 @@ interface PhoneLockProps {
   onOpen: (app: PhoneAppId) => void;
 }
 
-/** The lock screen: slides up off the home screen on Unlock or an upward swipe. */
+/** The lock screen: slides up off the home screen once unlocked. */
 export function PhoneLock({ name, time, date, zone, status, blurb, apps, locked, onUnlock, onOpen }: PhoneLockProps) {
-  const start = useRef<{ x: number; y: number } | null>(null);
   const hasEmail = apps.some((a) => a.kind === "mail");
   const linkedIn = apps.find((a) => a.kind === "social" && a.platform.toLowerCase() === "linkedin");
 
@@ -35,19 +33,6 @@ export function PhoneLock({ name, time, date, zone, status, blurb, apps, locked,
     <div
       data-view="lock"
       inert={!locked}
-      onPointerDown={(e) => {
-        if ((e.target as Element).closest("button, a")) return;
-        start.current = { x: e.clientX, y: e.clientY };
-        e.currentTarget.setPointerCapture(e.pointerId);
-      }}
-      onPointerUp={(e) => {
-        const from = start.current;
-        start.current = null;
-        if (from && isUnlockSwipe(e.clientX - from.x, e.clientY - from.y)) onUnlock();
-      }}
-      onPointerCancel={() => {
-        start.current = null;
-      }}
       className={`absolute inset-0 flex touch-none select-none flex-col items-center px-5 pt-16 pb-8 transition-[translate] duration-350 ease-in-out motion-reduce:transition-none ${WALLPAPER} ${
         locked ? "" : "-translate-y-full"
       }`}
@@ -91,7 +76,7 @@ export function PhoneLock({ name, time, date, zone, status, blurb, apps, locked,
         </button>
         <span className="h-11 w-11">
           {linkedIn?.kind === "social" && (
-            <a href={linkedIn.url} target="_blank" rel="noopener noreferrer" aria-label="LinkedIn" className={SHORTCUT}>
+            <a href={linkedIn.url} draggable={false} target="_blank" rel="noopener noreferrer" aria-label="LinkedIn" className={SHORTCUT}>
               <LinkedInLogoIcon aria-hidden="true" className="h-5 w-5" />
             </a>
           )}
