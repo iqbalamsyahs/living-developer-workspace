@@ -49,13 +49,13 @@ Traditional developer portfolios rely on static lists and grids that tell visito
 *   Must use React Three Fiber (`@react-three/fiber`) and Drei (`@react-three/drei`).
 *   A single night bedroom, modelled and light-baked by the bpy script in `blender/` (one `room.glb`): floor and two back walls, desk under the window, bed, bookshelf, wall shelf, rug, plant, plus personal props.
 *   Camera is a perspective camera (small fov) with free orbit within clamps: azimuth clamped to the room's open side, polar angle clamped above the floor and below the ceiling, zoom and pan clamped to stay inside the room.
-*   Clicking an object flies the camera (easing in and out) to a pose framing that object and opens the right-hand panel (6.2); the phone is lifted in front of the camera in step with it, carrying its own live screen (lock, home, Messages, Mail). Experience hangs on a wall rail as one ID badge per job, lifted the same way; ‹ › or the left/right arrows swap badges.
+*   Clicking an object flies the camera (easing in and out) to a pose framing that object and opens the right-hand panel (6.2); the phone is lifted in front of the camera in step with it, carrying its own live screen (lock, home, Messages, Mail, Services). The PC's glass swings open on the stack, one component per skill group. Experience hangs on a wall rail as one ID badge per job, lifted the same way; ‹ › or the left/right arrows swap badges.
 *   The monitor opens on its own 3D screen: live HTML on the glass shows the project list with the desk still in view. Opening a project grows its thumbnail over the screen while the camera moves in to read; one project is open at a time. `Escape` steps back: project, list, room. Clicking empty space or the close control flies back to the overview pose.
 *   Hovering a clickable object shows a glow, a pointer cursor, and a small label with the object's content name. Objects whose mapped Sanity content is empty are inert: no hover, no glow, not clickable, not in nav.
 *   Must include a global UI overlay (HTML outside the canvas) with a clear "Simple page" toggle to the Standard View and HUD nav buttons mirroring the clickable objects.
 
 **6.2. The Content Panel**
-*   When a room object other than the monitor, phone or ID badges is clicked, the camera flies to it and a single right-hand panel opens with that object's content, replacing the old per-object modal overlay.
+*   When a room object other than the monitor, PC, phone or ID badges is clicked, the camera flies to it and a single right-hand panel opens with that object's content, replacing the old per-object modal overlay.
 *   Journal entries are listed in the About panel; clicking one opens the journal detail in a modal on top of the panel.
 *   The panel and any modal above it are fully accessible (focus moves into the panel/modal, `Escape` closes the modal first and the panel on a second press, ARIA labels).
 
@@ -75,9 +75,9 @@ Each room object maps to a fixed content slice; the object is clickable only onc
 | :--- | :--- | :--- |
 | Bookshelf | About me, plus the journal list once it has entries | `items.about` (body, philosophy, photo), `portfolio.journalEntries` |
 | Monitor | Projects | `portfolio.projects`, `items.showcase` |
-| PC | Tech stack & services | `items.stack` |
+| PC | Tech stack by category (CPU = languages, GPU = frameworks, NPU = AI, RAM = tools, SSD = databases, fan = cloud) | `items.stack.stack`, `items.stack.aiNote` |
 | ID badges on the wall rail | Work experience | `items.about.experiences` |
-| Phone | Contact | `items.contact` |
+| Phone | Contact and services | `items.contact`, `items.stack.services` |
 
 | Document / Object | Fields | Type | Description |
 | :--- | :--- | :--- | :--- |
