@@ -1,13 +1,13 @@
 "use client";
 
-import { useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { Color, type Group, Vector3 } from "three";
 import { BOOK_ASPECT, bookPath } from "@/lib/book";
 import { heldSize } from "@/lib/held";
 import { BOOK_HINGE, BOOK_PAGE, FLIGHT_S, OBJECTS, stepFlight, type FlightClock } from "@/lib/room";
 import { heldTransform, ScreenHtml } from "./held";
-import { HOVER, setTint, type RoomModel } from "./useRoomModel";
+import { HOVER, setDepthShade, setTint, type RoomModel } from "./useRoomModel";
 
 export interface BookRigProps {
   model: RoomModel["book"];
@@ -23,8 +23,11 @@ export interface BookRigProps {
 const SHELF = new Vector3(...BOOK_HINGE);
 /** How far (m) it is drawn straight out of the shelf before it turns: clear of its neighbours and of the shelf's side. */
 const PULL = 0.45;
-/** The room's light on the shelf. */
-const SHELF_LIGHT = new Color(0.2, 0.14, 0.11);
+/** The room's light on the shelf: next to none, and less further in. */
+const SHELF_LIGHT = new Color(0.07, 0.05, 0.045);
+const SHELF_SHADE = 0.85;
+/** Pointed at, it has to show that it opens. */
+const SHELF_HOVER = HOVER * 2;
 const FULL_LIGHT = new Color(1, 1, 1);
 
 /** The book that opens About: slides off the shelf and opens on its way to the hand. */
@@ -41,6 +44,10 @@ export function BookRig({ model, lit, held, reducedMotion, onArrive, screen, por
   // Everything follows from `p` (0 on the shelf, 1 in the hand), so a flight turned back midway cannot jump.
   const state = useRef<{ p: number; held: boolean; flight: { from: number; clock: FlightClock } | null }>({ p: 0, held: false, flight: null });
   const [light] = useState(() => new Color());
+  const shade = useRef({ value: SHELF_SHADE });
+  useEffect(() => {
+    for (const half of [model.left, model.right]) setDepthShade(half, 0.01, -BOOK_PAGE.w, shade.current);
+  }, [model]);
   const onArriveRef = useRef(onArrive);
   useLayoutEffect(() => {
     onArriveRef.current = onArrive;
@@ -71,7 +78,8 @@ export function BookRig({ model, lit, held, reducedMotion, onArrive, screen, por
     g.quaternion.identity().slerp(heldAt.quaternion, fly);
     left.current.rotation.y = (-Math.PI / 2) * open;
     right.current.rotation.y = (Math.PI / 2) * open;
-    light.lerpColors(SHELF_LIGHT, FULL_LIGHT, fly).multiplyScalar(lit && !held ? HOVER : 1);
+    light.lerpColors(SHELF_LIGHT, FULL_LIGHT, fly).multiplyScalar(lit && !held ? SHELF_HOVER : 1);
+    shade.current.value = SHELF_SHADE * (1 - fly);
     setTint(model.left, light);
     setTint(model.right, light);
     if (landed) onArriveRef.current(held);

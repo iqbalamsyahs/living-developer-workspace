@@ -61,6 +61,28 @@ export function setTint(node: Object3D, light: Color) {
   });
 }
 
+/** Darkens `node` from its own depth `near` (z) back to `far`, by `shade.value`: 0 not at all, 1 to black. */
+export function setDepthShade(node: Object3D, near: number, far: number, shade: { value: number }) {
+  node.traverse((o) => {
+    if (!isMesh(o)) return;
+    const m = o.material as MeshBasicMaterial;
+    // Blender's export leaves the vertices in the room's space, moved back by the nodes between.
+    let z = 0;
+    for (let p: Object3D | null = o; p && p !== node; p = p.parent) z += p.position.z;
+    m.onBeforeCompile = (shader) => {
+      shader.uniforms.depthShade = shade;
+      shader.vertexShader = shader.vertexShader
+        .replace("#include <common>", "#include <common>\nvarying float vDepth;")
+        .replace("#include <begin_vertex>", `#include <begin_vertex>\nvDepth = 1.0 - smoothstep(${far.toFixed(3)}, ${near.toFixed(3)}, position.z + float(${z.toFixed(3)}));`);
+      shader.fragmentShader = shader.fragmentShader
+        .replace("#include <common>", "#include <common>\nvarying float vDepth;\nuniform float depthShade;")
+        .replace("#include <color_fragment>", "#include <color_fragment>\ndiffuseColor.rgb *= 1.0 - depthShade * vDepth;");
+    };
+    m.customProgramCacheKey = () => `depth-shade ${near} ${far} ${z}`;
+    m.needsUpdate = true;
+  });
+}
+
 /** Brightens `node` while it is hovered. */
 export function setLit(node: Object3D, lit: boolean) {
   setBrightness(node, lit ? HOVER : 1, lit ? HOVER_GLOW : 1);
