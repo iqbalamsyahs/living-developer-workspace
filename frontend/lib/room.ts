@@ -327,6 +327,24 @@ export const BADGE: Box[] = [
   fromSketch(0.033, 3.508, 2.44, 0.008, 0.014, 0.38, BADGE_TINT, GLOW), // lanyard, front
   fromSketch(0.002, 3.478, 2.812, 0.039, 0.044, 0.006, BADGE_TINT, GLOW), // lanyard, over the rail
 ];
+/** The spine of the book that opens About, where both its halves hinge. */
+export const BOOK_HINGE: Vec3 = [5.54, 1.526, 0.66];
+export const BOOK_PAGE = { w: 0.34, h: 0.46 };
+/** Half of the book standing closed on the shelf, spine to the room: sketch rows from the gap between the pages (0) out to the cover. */
+const bookHalf = (side: 1 | -1): Box[] => {
+  const at = (from: number, y: number, z: number, w: number, d: number, h: number, color: string) =>
+    fromSketch(side === 1 ? BOOK_HINGE[0] + from : BOOK_HINGE[0] - from - w, y, z, w, d, h, color, GLOW);
+  return [
+    at(0, 0.32, 1.296, 0.001, BOOK_PAGE.w, BOOK_PAGE.h, "#1a1626"), // page
+    at(0.001, 0.32, 1.296, 0.029, BOOK_PAGE.w, BOOK_PAGE.h, "#d8c9b8"), // page block
+    at(0.03, 0.298, 1.28, 0.01, 0.362, 0.492, "#c9803a"), // cover; its rim frames the open pages
+    // No taller than the pages, which hide it once open; the halves overlap so that no seam shows.
+    at(-0.002, 0.66, 1.296, 0.036, 0.01, BOOK_PAGE.h, "#ffb86b"), // spine
+    ...[1.36, 1.64].map((z) => at(-0.002, 0.668, z, 0.036, 0.005, 0.03, "#8a5526")), // bands
+  ];
+};
+/** Unlit like the phone and the badges; the front cover opens to the reader's left. */
+export const BOOK = { book_left: bookHalf(1), book_right: bookHalf(-1) };
 // The whole phone is unlit (glow): it is held up to the camera, where baked lamp light would tint it.
 const slab = (radius: number): BoxOpts => ({ glow: true, part: "slab", radius });
 export const PHONE_BODY = fromSketch(1.26, 1.0, 1.12, 0.16, 0.325, 0.013, "#2b2b31", slab(0.022));

@@ -77,7 +77,8 @@ def clear_scene():
 def build(spec):
     anchors = spec["anchors"]
     named = {"monitor_screen": anchors["monitorScreen"], "phone_screen": anchors["phoneScreen"]}
-    pivots = {"contact": anchors["phoneBody"]["position"], "badge": anchors["badge"]["position"], "pc_door": anchors["pcHinge"]}
+    pivots = {"contact": anchors["phoneBody"]["position"], "badge": anchors["badge"]["position"], "pc_door": anchors["pcHinge"],
+              "book_left": anchors["bookHinge"], "book_right": anchors["bookHinge"]}
     for group, boxes in spec["groups"].items():
         root = bpy.data.objects.new(group, None)
         bpy.context.scene.collection.objects.link(root)
@@ -444,7 +445,7 @@ def main():
     pc_lights()
     baked = merge_groups()
     # These get picked up or swung aside: baked in, their shadow and bounce would stay behind.
-    lifted = [o for name in ("contact", "badge", "pc_door") for o in bpy.data.objects[name].children]
+    lifted = [o for name in ("contact", "badge", "book_left", "book_right", "pc_door") for o in bpy.data.objects[name].children]
     for o in lifted:
         o.hide_render = True
     if "--pc-ground" in ARGS:
