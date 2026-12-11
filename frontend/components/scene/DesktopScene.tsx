@@ -3,7 +3,7 @@
 import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ElementRef, type ReactNode, type RefObject } from "react";
 import { Canvas, useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import { Html, OrbitControls } from "@react-three/drei";
-import { type Group, Matrix4, type Object3D, Quaternion, Vector3 } from "three";
+import { CanvasTexture, Color, type Group, Matrix4, type MeshBasicMaterial, type Object3D, Quaternion, Vector3 } from "three";
 import { BADGE_ASPECT, BADGE_STRIPS, badgeOffset } from "@/lib/badges";
 import { monitorFills, screenSize } from "@/lib/desktop";
 import {
@@ -33,7 +33,7 @@ import {
 } from "@/lib/room";
 import { pcSize, type PcPart } from "@/lib/pc";
 import { PcRig, type PcRigProps } from "./PcRig";
-import { cloneBadge, setLit, useRoomModel, type RoomModel } from "./useRoomModel";
+import { cloneBadge, HOVER, setLit, setTint, useRoomModel, type RoomModel } from "./useRoomModel";
 import { heldPosition, heldSize } from "@/lib/held";
 import { BUZZ_EVERY_MS, BUZZ_FOR_MS, PHONE_ASPECT, phoneSize, shouldBuzz } from "@/lib/phone";
 
@@ -336,6 +336,37 @@ const BADGE_CARD = BADGE[0];
 /** Height of the badge's printed face over its pivot, the centre of its card; clears the strip and photo. */
 const BADGE_FACE_X = 0.009;
 
+/** The room's light where the badges hang: dim, warm from the lamp. */
+const WALL_LIGHT = new Color(0.4, 0.28, 0.22);
+const FULL_LIGHT = new Color(1, 1, 1);
+const SHADOW_OPACITY = 0.6;
+/** The shadow's plane, in m: the card and its lanyard with room for the blur, drawn around the card's centre. */
+const SHADOW = { w: 0.4, h: 0.98, below: 0.26 };
+
+let shadowTexture: CanvasTexture | null = null;
+/** A badge's soft shadow, drawn once. */
+function badgeShadow(): CanvasTexture {
+  if (shadowTexture) return shadowTexture;
+  const px = 256;
+  const canvas = document.createElement("canvas");
+  canvas.width = SHADOW.w * px;
+  canvas.height = SHADOW.h * px;
+  const ctx = canvas.getContext("2d");
+  if (ctx) {
+    ctx.shadowColor = "#000";
+    // Drawn out of sight, so only the blurred shadow lands on the canvas.
+    ctx.shadowOffsetX = canvas.width * 2;
+    const box = (z: number, y: number, w: number, h: number) =>
+      ctx.fillRect((SHADOW.w / 2 + z - w / 2) * px - canvas.width * 2, (SHADOW.h - SHADOW.below - y - h / 2) * px, w * px, h * px);
+    const [, h, w] = BADGE_CARD.size;
+    ctx.shadowBlur = 16;
+    box(0, 0, w, h);
+    ctx.shadowBlur = 5;
+    for (const z of [-0.015, 0.015]) box(z, 0.38, 0.014, 0.4);
+  }
+  return (shadowTexture = new CanvasTexture(canvas));
+}
+
 /** One ID badge: hangs from the rail, lifted while it is the open one. */
 function BadgeRig({ index, lit, template, count, open, screens, focus, reducedMotion, onPick, onArrive, portal }: BadgesProps & { index: number; lit: boolean }) {
   const node = useMemo(() => cloneBadge(template, BADGE_STRIPS[index % BADGE_STRIPS.length]), [template, index]);
@@ -352,24 +383,48 @@ function BadgeRig({ index, lit, template, count, open, screens, focus, reducedMo
     return heldTransform(OBJECTS.experience.camera, [w, h], BADGE_FACE_X, "x", heldSize(width, height, BADGE_ASPECT).fill, width / height);
   }, [width, height]);
   const { outer, flying } = useHeldFlight({ rest, heldAt, held, reducedMotion, onArrive });
-  useEffect(() => setLit(node, lit && !held), [node, lit, held]);
+  const invalidate = useThree((s) => s.invalidate);
+  const shadow = useRef<MeshBasicMaterial>(null);
+  const [light] = useState(() => new Color());
+  const hover = lit && !held;
+  useEffect(() => invalidate(), [invalidate, hover, node]);
+
+  // In the room's dim light on the wall, in full light in the hand.
+  useFrame(() => {
+    const g = outer.current;
+    if (!g) return;
+    const lifted = Math.min(1, g.position.distanceTo(rest.position) / heldAt.position.distanceTo(rest.position));
+    setTint(node, light.lerpColors(WALL_LIGHT, FULL_LIGHT, lifted).multiplyScalar(hover ? HOVER : 1));
+    if (shadow.current) shadow.current.opacity = SHADOW_OPACITY * (1 - lifted);
+  });
 
   return (
-    <group ref={outer} position={rest.position} onClick={() => onPick(index)}>
-      <primitive object={node} />
-      {screens && (
-        <ScreenHtml
-          portal={portal}
-          position={[BADGE_FACE_X, 0, 0]}
-          rotation={[0, Math.PI / 2, 0]}
-          worldWidth={(BADGE_CARD.size[1] * size.width) / size.height}
-          layoutWidth={size.width}
-          isFlat={() => held && !flying.current}
-        >
-          {screens[index]}
-        </ScreenHtml>
-      )}
-    </group>
+    <>
+      {/* On the wall, a little up and away from the lamp. */}
+      <mesh
+        position={[0.004, rest.position.y + SHADOW.h / 2 - SHADOW.below + 0.015, rest.position.z + 0.035]}
+        rotation={[0, Math.PI / 2, 0]}
+        raycast={() => null}
+      >
+        <planeGeometry args={[SHADOW.w, SHADOW.h]} />
+        <meshBasicMaterial ref={shadow} map={badgeShadow()} transparent opacity={SHADOW_OPACITY} depthWrite={false} toneMapped={false} />
+      </mesh>
+      <group ref={outer} position={rest.position} onClick={() => onPick(index)}>
+        <primitive object={node} />
+        {screens && (
+          <ScreenHtml
+            portal={portal}
+            position={[BADGE_FACE_X, 0, 0]}
+            rotation={[0, Math.PI / 2, 0]}
+            worldWidth={(BADGE_CARD.size[1] * size.width) / size.height}
+            layoutWidth={size.width}
+            isFlat={() => held && !flying.current}
+          >
+            {screens[index]}
+          </ScreenHtml>
+        )}
+      </group>
+    </>
   );
 }
 

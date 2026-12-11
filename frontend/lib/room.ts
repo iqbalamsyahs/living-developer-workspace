@@ -314,7 +314,7 @@ const badgeRail = fromSketch(0, 3.12, 2.74, 0.03, 0.76, 0.07, "#a9744f", WOOD);
 /** The badge's strip and lanyard are modelled in this colour; the scene gives each badge its own. */
 export const BADGE_TINT = "#ffb86b";
 const plate = (radius: number): BoxOpts => ({ glow: true, part: "plate", radius });
-/** One ID badge hanging from the middle of the rail, its card first: the scene clones it per job. Unlit like the phone. */
+/** One ID badge hanging from the middle of the rail, its card first: the scene clones it per job. Unlit like the phone, so the scene dims it on the wall. */
 export const BADGE: Box[] = [
   fromSketch(0.05, 3.39, 2.08, 0.012, 0.22, 0.34, "#4a4260", plate(0.018)), // card
   fromSketch(0.062, 3.394, 2.084, 0.001, 0.212, 0.332, "#1a1626", plate(0.014)), // face

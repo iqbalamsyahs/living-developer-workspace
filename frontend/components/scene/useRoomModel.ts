@@ -7,7 +7,7 @@ import { PC_SLOTS, type PcPart } from "@/lib/pc";
 import { BADGE_TINT, GLOW_PREFIX, ROOM_GLB, ROOM_ORDER, type RoomId, type Vec3 } from "@/lib/room";
 
 const DRACO = "/draco/";
-const HOVER = 1.6;
+export const HOVER = 1.6;
 const HOVER_GLOW = 1.4;
 
 export interface RoomModel {
@@ -47,6 +47,15 @@ export function setBrightness(node: Object3D, baked: number, glowing = baked) {
     const m = o.material as MeshBasicMaterial;
     const { glow, base } = m.userData as Swapped;
     m.color.copy(base).multiplyScalar(glow ? glowing : baked);
+  });
+}
+
+/** Colours everything under `node` by `light`, as if lit by it. */
+export function setTint(node: Object3D, light: Color) {
+  node.traverse((o) => {
+    if (!isMesh(o)) return;
+    const m = o.material as MeshBasicMaterial;
+    m.color.copy((m.userData as Swapped).base).multiply(light);
   });
 }
 
