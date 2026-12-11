@@ -306,8 +306,8 @@ function BadgeRig({ index, lit, template, count, open, screens, focus, reducedMo
   const held = focus === "experience" && open === index;
   const rest = useMemo(() => {
     const [x, y, z] = BADGE_CARD.position;
-    // Seen from inside the room the rail runs right towards −z.
-    return { position: new Vector3(x, y, z - badgeOffset(index, count)), quaternion: new Quaternion() };
+    // Seen from inside the room the rail runs right towards −z. Each hangs a little in front of the last, for when they overlap.
+    return { position: new Vector3(x + 0.016 * index, y, z - badgeOffset(index, count)), quaternion: new Quaternion() };
   }, [index, count]);
   const heldAt = useMemo(() => {
     const [, h, w] = BADGE_CARD.size;

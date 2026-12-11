@@ -41,7 +41,7 @@ Instead of standard drop shadows, we use **glows** (colored box-shadows) to repr
 ## 4. Screen Inventory
 1. **Boot Splash:** A full-screen, opaque CSS splash (brand mark + tagline) covering first paint and hydration. *Justification:* Prevents a blank screen and hides the server-rendered Standard View flipping to the 3D HUD on desktop.
 2. **The Bedroom (3D Hero - Desktop Only):** The primary view. A code-built night bedroom you free-orbit, with an intro card over it and a HUD overlay.
-3. **Room Panel (Slide-over):** A fixed right-hand panel that opens when a room object is clicked. Houses that object's Sanity content (About with the journal list, Stack, Experience). Projects open on the monitor's own 3D screen, Contact on the 3D phone's: live HTML that rises with the model, on a night-purple to amber wallpaper.
+3. **Room Panel (Slide-over):** A fixed right-hand panel that opens when a room object is clicked. Houses that object's Sanity content (About with the journal list, Stack). Experience opens on 3D ID badges, newest job first, each strip in its own palette colour. Projects open on the monitor's own 3D screen, Contact on the 3D phone's: live HTML that rises with the model, on a night-purple to amber wallpaper.
 4. **Content Modal (Overlay):** A slide-over/centered dialog, opened for journal detail from the room panel, or project and journal detail from the Standard View. Stacks above the panel.
 5. **Standard View (2D Fallback - Mobile & Opt-in):** A clean, linear feed of about, stack, projects, and journal, with small room-object icons beside each section heading. *Justification:* Ensures recruiters on mobile or older devices get immediate access to the resume and contact info.
 
