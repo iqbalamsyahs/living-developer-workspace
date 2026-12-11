@@ -11,13 +11,11 @@ interface HUDProps {
   brand: string;
   /** Active room objects, in nav order. */
   nav: { id: RoomId; label: string }[];
-  /** True while the room panel is open; hides the hint and moves the side controls off it. */
-  panelOpen: boolean;
   onToggleStandard: () => void;
   onOpen: (id: RoomId) => void;
-  /** Closes the room panel; a second press on the pressed nav button routes here. */
+  /** Closes the open object; a second press on the pressed nav button routes here. */
   onClose: () => void;
-  /** Room whose panel is open, for aria-pressed. */
+  /** Room object that is open, for aria-pressed. */
   openId?: RoomId | null;
   hireMeHref?: string;
   resumeHref?: string;
@@ -43,9 +41,6 @@ function AvailabilityBadge({ availability }: { availability: Availability }) {
   );
 }
 
-/** RoomPanel is w-[min(28rem,50vw)]; while open, right-edge controls sit just left of it. */
-const LEFT_OF_PANEL = "right-[calc(min(28rem,50vw)+1.5rem)]";
-
 /**
  * Desktop HUD overlaying the 3D canvas (HUD z-10, canvas z-0). The root is pointer-events-none so the canvas
  * underneath stays interactive; only the controls opt back in.
@@ -53,7 +48,6 @@ const LEFT_OF_PANEL = "right-[calc(min(28rem,50vw)+1.5rem)]";
 export function HUD({
   brand,
   nav,
-  panelOpen,
   onToggleStandard,
   onOpen,
   onClose,
@@ -64,8 +58,8 @@ export function HUD({
 }: HUDProps) {
   return (
     <div className="pointer-events-none fixed inset-0 z-10">
-      {/* Brand left, actions right in one row bounded by the viewport (or the open panel); actions wrap instead of overlapping the brand. */}
-      <div className={`absolute left-6 top-6 flex items-start justify-between gap-3 ${panelOpen ? LEFT_OF_PANEL : "right-6"}`}>
+      {/* Brand left, actions right in one row bounded by the viewport; actions wrap instead of overlapping the brand. */}
+      <div className="absolute inset-x-6 top-6 flex items-start justify-between gap-3">
         <div className="pointer-events-auto flex shrink-0 items-center gap-2 rounded-sm bg-surface/90 px-3 py-2 backdrop-blur">
           <span
             aria-hidden="true"
@@ -77,7 +71,7 @@ export function HUD({
         </div>
 
         <div className="pointer-events-auto flex flex-wrap items-center justify-end gap-3 rounded-sm bg-surface/90 px-2 py-1 backdrop-blur">
-          {availability?.isAvailable && !panelOpen && (
+          {availability?.isAvailable && (
             <div className="max-xl:hidden">
               <AvailabilityBadge availability={availability} />
             </div>
@@ -108,7 +102,7 @@ export function HUD({
       </div>
 
 
-      {!panelOpen && openId == null && (
+      {openId == null && (
         <p className="pointer-events-none absolute inset-x-0 bottom-6 text-center font-mono text-xs text-text-secondary">
           Drag to rotate · Scroll to zoom · Click an object to open it
         </p>
@@ -118,7 +112,7 @@ export function HUD({
       <div
         role="group"
         aria-label="Open content"
-        className={`pointer-events-auto absolute top-1/2 flex -translate-y-1/2 flex-col gap-3 ${panelOpen ? `max-lg:hidden ${LEFT_OF_PANEL}` : "right-6"}`}
+        className="pointer-events-auto absolute right-6 top-1/2 flex -translate-y-1/2 flex-col gap-3"
       >
         {nav.map((item) => (
           <button

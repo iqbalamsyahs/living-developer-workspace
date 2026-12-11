@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { HUD } from "@/components/view/HUD";
-import { RoomPanel } from "@/components/view/RoomPanel";
 import { IntroCard } from "@/components/view/IntroCard";
 import { StandardView } from "@/components/view/StandardView";
 import { SplashScreen } from "@/components/view/SplashScreen";
@@ -12,6 +11,7 @@ import { ProjectModalContent } from "@/components/modal/ProjectModalContent";
 import dynamic from "next/dynamic";
 import { SceneBoundary } from "@/components/scene/SceneBoundary";
 import { MonitorScreen } from "@/components/desktop/MonitorScreen";
+import { BookScreen } from "@/components/book/BookScreen";
 import { BadgeScreen } from "@/components/badge/BadgeScreen";
 import { PcScreen } from "@/components/pc/PcScreen";
 import { PhoneScreen } from "@/components/phone/PhoneScreen";
@@ -30,7 +30,7 @@ const DesktopScene = dynamic(
   { ssr: false },
 );
 
-// z-scale: 3D canvas 0 | monitor and phone screens 5 | HUD overlay + room panel 10 | modal dialog top-layer.
+// z-scale: 3D canvas 0 | objects' screens 5 | HUD overlay 10 | modal dialog top-layer.
 
 // The toggle that was focused unmounts with its view; land on the new view's heading.
 const focusHeading = () => requestAnimationFrame(() => document.querySelector<HTMLElement>("h1")?.focus());
@@ -75,6 +75,7 @@ export function HomeClient({ portfolio }: HomeClientProps) {
   const [screenMounted, setScreenMounted] = useState(false);
   const [phoneMounted, setPhoneMounted] = useState(false);
   const [badgesMounted, setBadgesMounted] = useState(false);
+  const [bookMounted, setBookMounted] = useState(false);
   const [pcMounted, setPcMounted] = useState(false);
   // The PC component whose skills are showing (null: the one it opens on), and the one pointed at.
   const [pickedPart, setPickedPart] = useState<PcPart | null>(null);
@@ -89,12 +90,14 @@ export function HomeClient({ portfolio }: HomeClientProps) {
   const jobs = useMemo(() => sortJobs(portfolio.items.about?.experiences), [portfolio]);
   if (focus === "experience" && !badgesMounted) setBadgesMounted(true);
   if (focus !== "experience" && badge !== 0) setBadge(0);
+  if (focus === "about" && !bookMounted) setBookMounted(true);
   if (focus === "showcase" && !screenMounted) setScreenMounted(true);
   if (focus === "contact" && !phoneMounted) setPhoneMounted(true);
   // Leaving the HUD (resize, toggle) drops whatever was open so it can't resurface later.
-  if (!showHUD && (focus != null || screenMounted || phoneMounted || badgesMounted || pcMounted)) {
+  if (!showHUD && (focus != null || screenMounted || phoneMounted || badgesMounted || bookMounted || pcMounted)) {
     setFocus(null);
     setBadgesMounted(false);
+    setBookMounted(false);
     setPcMounted(false);
     setPhoneMounted(false);
     setScreenMounted(false);
@@ -114,6 +117,7 @@ export function HomeClient({ portfolio }: HomeClientProps) {
     setArrived(at);
     if (at !== "contact") setPhoneMounted(false);
     if (at !== "experience") setBadgesMounted(false);
+    if (at !== "about") setBookMounted(false);
     if (at !== "stack") setPcMounted(false);
     if (at === "showcase") return;
     setScreenMounted(false);
@@ -126,10 +130,10 @@ export function HomeClient({ portfolio }: HomeClientProps) {
   const badgeOpen = onBadges && arrived === "experience";
   const onPc = focus === "stack";
   const pcOpen = onPc && arrived === "stack";
-  // These show themselves in the scene instead of in the side panel.
-  const inScene = onMonitor || onPhone || onBadges || onPc;
+  const onBook = focus === "about";
+  const bookOpen = onBook && arrived === "about";
   // Mid-flight their screens ignore clicks, so a double-click on one lands on the canvas: not meant for what is there.
-  const settling = inScene && arrived !== focus;
+  const settling = focus != null && arrived !== focus;
   // The phone stops buzzing on the desk once it has been picked up.
   const [contactOpenedOnce, setContactOpenedOnce] = useState(false);
   if (onPhone && !contactOpenedOnce) setContactOpenedOnce(true);
@@ -252,6 +256,20 @@ export function HomeClient({ portfolio }: HomeClientProps) {
                   ))
                 : null,
             }}
+            bookScreen={
+              bookMounted ? (
+                <BookScreen
+                  name={portfolio.profile.name}
+                  about={portfolio.items.about}
+                  journal={portfolio.journalEntries}
+                  faq={portfolio.profile.faq}
+                  ready={bookOpen}
+                  visible={onBook}
+                  reducedMotion={reducedMotion}
+                  onOpenItem={setActiveModal}
+                />
+              ) : null
+            }
             pc={{
               picked: pcPicked,
               hot: hotPart,
@@ -278,7 +296,7 @@ export function HomeClient({ portfolio }: HomeClientProps) {
             onContextLost={handleSceneFailure}
             reducedMotion={reducedMotion}
             onArrive={onArrive}
-            paused={phoneOpen || badgeOpen || (monitorReady && reading)}
+            paused={phoneOpen || badgeOpen || bookOpen || (monitorReady && reading)}
             contactOpenedOnce={contactOpenedOnce}
             onReady={() => setSceneReady(true)}
           />
@@ -286,7 +304,6 @@ export function HomeClient({ portfolio }: HomeClientProps) {
           <HUD
             brand={portfolio.siteConfig.brand}
             nav={nav}
-            panelOpen={focus != null && !inScene}
             openId={focus}
             onToggleStandard={toggleView}
             onOpen={setFocus}
@@ -303,9 +320,7 @@ export function HomeClient({ portfolio }: HomeClientProps) {
               resumeLabel={portfolio.siteConfig.ctas.resume}
               hireMeHref={hireMeHref(portfolio.profile.contact)}
             />
-          ) : inScene ? null : (
-            <RoomPanel id={focus} portfolio={portfolio} onClose={closePanel} onOpenItem={setActiveModal} />
-          )}
+          ) : null}
         </>
       ) : (
         <StandardView

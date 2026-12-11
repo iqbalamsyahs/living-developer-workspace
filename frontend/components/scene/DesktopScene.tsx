@@ -3,7 +3,7 @@
 import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ElementRef, type ReactNode, type RefObject } from "react";
 import { Canvas, useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import { Html, OrbitControls } from "@react-three/drei";
-import { CanvasTexture, Color, type Group, Matrix4, type MeshBasicMaterial, type Object3D, Quaternion, Vector3 } from "three";
+import { CanvasTexture, Color, type Group, type MeshBasicMaterial, type Object3D, Quaternion, Vector3 } from "three";
 import { BADGE_ASPECT, BADGE_STRIPS, badgeOffset } from "@/lib/badges";
 import { monitorFills, screenSize } from "@/lib/desktop";
 import {
@@ -11,7 +11,6 @@ import {
   CAMERA_FOV,
   clampTarget,
   DETAIL_FLIGHT_S,
-  fitDistance,
   FLIGHT_S,
   monitorListPose,
   MONITOR_SCREEN,
@@ -26,15 +25,16 @@ import {
   ROOM_ORDER,
   screenFacingPose,
   stepFlight,
-  type CameraPose,
   type FlightClock,
   type RoomId,
   type Vec3,
 } from "@/lib/room";
 import { pcSize, type PcPart } from "@/lib/pc";
+import { BookRig, type BookRigProps } from "./BookRig";
 import { PcRig, type PcRigProps } from "./PcRig";
 import { cloneBadge, HOVER, setLit, setTint, useRoomModel, type RoomModel } from "./useRoomModel";
-import { heldPosition, heldSize } from "@/lib/held";
+import { heldSize } from "@/lib/held";
+import { heldTransform, ScreenHtml, type ScreenHtmlProps, type Transform } from "./held";
 import { BUZZ_EVERY_MS, BUZZ_FOR_MS, PHONE_ASPECT, phoneSize, shouldBuzz } from "@/lib/phone";
 
 interface BadgesState {
@@ -69,6 +69,8 @@ interface DesktopSceneProps {
   /** What the phone shows; null leaves its idle picture. */
   phoneScreen: ReactNode;
   badges: BadgesState;
+  /** What the book shows; null leaves its pages blank. */
+  bookScreen: ReactNode;
   pc: PcState;
   onSelect: (id: RoomId) => void;
   onBackgroundClick: (e: MouseEvent) => void;
@@ -104,52 +106,6 @@ interface PhoneProps {
 }
 
 const DESK = { position: new Vector3(...PHONE_BODY.position), quaternion: new Quaternion() };
-
-interface ScreenHtmlProps {
-  portal: RefObject<HTMLDivElement | null>;
-  position: Vec3;
-  rotation?: Vec3;
-  /** Width of the glass in the scene, and of the HTML laid out on it (px). */
-  worldWidth: number;
-  layoutWidth: number;
-  /** True once the glass rests centred and head-on at its layout size. */
-  isFlat?: () => boolean;
-  children: ReactNode;
-}
-
-/** Live HTML stretched over a screen in the room. */
-function ScreenHtml({ portal, position, rotation, worldWidth, layoutWidth, isFlat, children }: ScreenHtmlProps) {
-  const contentRef = useRef<HTMLDivElement>(null);
-  // At rest the 3D matrices cancel out but for rounding, which is enough for Chrome to draw the screen at 1x and
-  // blur it on high-density displays. Put it in the same place without them. Runs after drei's own frame.
-  useFrame(({ size }) => {
-    const content = contentRef.current;
-    const inner = content?.parentElement;
-    const outer = inner?.parentElement;
-    if (!content || !inner || !outer || !isFlat?.()) return;
-    outer.style.transform = "none";
-    inner.style.transform = `translate(${(size.width - content.offsetWidth) / 2}px, ${(size.height - content.offsetHeight) / 2}px)`;
-  });
-  return (
-    <Html
-      ref={contentRef}
-      transform
-      portal={portal as RefObject<HTMLDivElement>}
-      position={position}
-      rotation={rotation}
-      // drei draws 400 / distanceFactor CSS px per world unit.
-      distanceFactor={(400 * worldWidth) / layoutWidth}
-      // drei's overflow:hidden box could still be scrolled by focusing something inside it.
-      wrapperClass="overflow-clip!"
-      // Only the screen itself takes clicks: while it is inert, drei's box around it must not cover what hangs there.
-      pointerEvents="none"
-      className="*:pointer-events-auto"
-      zIndexRange={[5, 0]}
-    >
-      {children}
-    </Html>
-  );
-}
 
 const MONITOR_GLASS: Vec3 = [
   MONITOR_SCREEN.position[0],
@@ -188,29 +144,6 @@ function PcHtml({ portal, ready, children }: Pick<ScreenHtmlProps, "portal" | "c
 const PHONE_GLASS_Y = PHONE_SCREEN.position[1] + PHONE_SCREEN.size[1] / 2 - PHONE_BODY.position[1];
 /** How far something lifted swings up out of a straight line on its way to the hand. */
 const LIFT_ARC = 0.12;
-
-interface Transform {
-  position: Vector3;
-  quaternion: Quaternion;
-}
-
-/**
- * Where an object rests while held: the face on its local `normal` side, `lift` above its pivot, centred in the pose's
- * view and head-on, at the size `fill` gives a face of `w` × `h`.
- */
-function heldTransform(pose: CameraPose, [w, h]: [number, number], lift: number, normal: "x" | "y", fill: number, aspect: number): Transform {
-  const d = fitDistance(w, h, CAMERA_FOV, aspect, fill);
-  const position = new Vector3(...heldPosition(pose, d + lift));
-  const toCam = new Vector3(...pose.position).sub(position).normalize();
-  const up = new Vector3(0, 1, 0).addScaledVector(toCam, -toCam.y).normalize();
-  const basis = new Matrix4();
-  if (normal === "y") {
-    // Lying flat, its top edge at −z.
-    const z = up.clone().negate();
-    basis.makeBasis(new Vector3().crossVectors(toCam, z), toCam, z);
-  } else basis.makeBasis(toCam, up, new Vector3().crossVectors(toCam, up));
-  return { position, quaternion: new Quaternion().setFromRotationMatrix(basis) };
-}
 
 interface HeldFlight {
   rest: Transform;
@@ -438,6 +371,7 @@ function RoomObject({
   onSelect,
   phone,
   badges,
+  book,
   pc,
 }: {
   id: RoomId;
@@ -449,6 +383,8 @@ function RoomObject({
   phone?: PhoneProps;
   /** Only for "experience": the badges on the rail. */
   badges?: BadgesProps;
+  /** Only for "about": the book on the shelf. */
+  book?: BookRigProps;
   /** Only for "stack": the PC opens and turns. */
   pc?: PcRigProps & { model: RoomModel["pc"] };
   /** False while a panel is open: the camera is framed on an object and the label would sit over it. */
@@ -514,6 +450,7 @@ function RoomObject({
         <primitive object={node} />
       )}
       {badges && Array.from({ length: badges.count }, (_, i) => <BadgeRig key={i} index={i} lit={lit} {...badges} />)}
+      {book && <BookRig lit={lit} {...book} />}
       {lit && showLabel && (
         <Html position={labelAt} center pointerEvents="none" zIndexRange={[5, 0]}>
           <span className="pointer-events-none whitespace-nowrap rounded-sm border border-line bg-surface/90 px-2 py-1 font-mono text-xs text-text-primary">
@@ -629,9 +566,10 @@ function Room({
   onSelect,
   phone,
   badges,
+  book,
   pc,
   onReady,
-}: Pick<DesktopSceneProps, "active" | "labels" | "focus" | "onSelect" | "onReady"> & { phone: PhoneProps; badges: Omit<BadgesProps, "template">; pc: PcRigProps }) {
+}: Pick<DesktopSceneProps, "active" | "labels" | "focus" | "onSelect" | "onReady"> & { phone: PhoneProps; badges: Omit<BadgesProps, "template">; book: Omit<BookRigProps, "model">; pc: PcRigProps }) {
   const model = useRoomModel();
   const onReadyRef = useRef(onReady);
   useEffect(() => {
@@ -654,6 +592,7 @@ function Room({
           onSelect={onSelect}
           phone={id === "contact" ? phone : undefined}
           badges={id === "experience" ? { ...badges, template: model.badge } : undefined}
+          book={id === "about" ? { ...book, model: model.book } : undefined}
           pc={id === "stack" ? { ...pc, model: model.pc } : undefined}
         />
       ))}
@@ -673,6 +612,7 @@ export function DesktopScene({
   screen,
   phoneScreen,
   badges,
+  bookScreen,
   pc,
   onSelect,
   onBackgroundClick,
@@ -696,7 +636,7 @@ export function DesktopScene({
   const onCameraArrive = useCallback(
     (f: RoomId | null) => {
       cameraAt.current = f;
-      if ((f !== "contact" && f !== "experience") || landed.current) onArrive?.(f);
+      if ((f !== "contact" && f !== "experience" && f !== "about") || landed.current) onArrive?.(f);
     },
     [onArrive],
   );
@@ -753,6 +693,7 @@ export function DesktopScene({
                 portal,
               }}
               badges={{ ...badges, focus, reducedMotion, onArrive: onLanded, portal }}
+              book={{ held: focus === "about", reducedMotion, onArrive: onLanded, screen: bookScreen, portal }}
               pc={{ open: focus === "stack", picked: pc.picked, hot: pc.hot, reducedMotion }}
               onReady={onReady}
             />

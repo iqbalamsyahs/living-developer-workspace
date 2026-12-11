@@ -15,6 +15,8 @@ export interface RoomModel {
   objects: Record<RoomId, Object3D>;
   /** One ID badge, cloned per job (cloneBadge). */
   badge: Object3D;
+  /** The halves of the book that opens About, hinged on its spine. */
+  book: { left: Object3D; right: Object3D };
   /** The PC's loose pieces: its glass side, pivoting on the hinge, and the components behind it. */
   pc: { door: Object3D; parts: Record<PcPart, Object3D> };
   /** Top-centre of each object in world space, where its hover label sits. */
@@ -108,6 +110,9 @@ export function useRoomModel(): RoomModel {
     objects.contact.position.set(0, 0, 0);
     const badge = find("badge");
     badge.position.set(0, 0, 0);
+    const book = { left: find("book_left"), right: find("book_right") };
+    book.left.position.set(0, 0, 0);
+    book.right.position.set(0, 0, 0);
     // PcRig places the door. Clicks go through the glass: swung open, it must not count as the PC.
     const door = find("pc_door");
     door.position.set(0, 0, 0);
@@ -117,7 +122,7 @@ export function useRoomModel(): RoomModel {
       o.raycast = () => {};
     });
     const parts = Object.fromEntries(PC_SLOTS.map(({ part }) => [part, find(`pc_${part}`)])) as Record<PcPart, Object3D>;
-    return { decor: find("decor"), objects, badge, pc: { door, parts }, labels, swapped };
+    return { decor: find("decor"), objects, badge, book, pc: { door, parts }, labels, swapped };
   }, [scene]);
 
   // The source materials and the shared atlas stay in useGLTF's cache; only the clones are ours.
