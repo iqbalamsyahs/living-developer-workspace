@@ -34,7 +34,7 @@ Traditional developer portfolios rely on static lists and grids that tell visito
 
 | Feature | Scope | Description |
 | :--- | :--- | :--- |
-| **Baked Night Bedroom** | MVP | React Three Fiber scene loading one script-built, light-baked `room.glb`, with six clickable room objects. |
+| **Baked Night Bedroom** | MVP | React Three Fiber scene loading one script-built, light-baked `room.glb`, with five clickable room objects. |
 | **Mobile Fallback UI** | MVP | Completely separate 2D component tree rendered conditionally for mobile viewports, reusing the room's icons and palette. |
 | **Sanity-Driven Activation** | MVP | Each room object is clickable only when its mapped Sanity content is non-empty; empty objects stay inert and drop out of nav. |
 | **Right-Hand Content Panel** | MVP | A single panel component, reused across all six objects, slides in from the right when an object is clicked. |
@@ -56,7 +56,7 @@ Traditional developer portfolios rely on static lists and grids that tell visito
 
 **6.2. The Content Panel**
 *   When a room object other than the monitor or phone is clicked, the camera flies to it and a single right-hand panel opens with that object's content, replacing the old per-object modal overlay.
-*   Journal entries are listed in the panel; clicking one opens the journal detail in a modal on top of the panel.
+*   Journal entries are listed in the About panel; clicking one opens the journal detail in a modal on top of the panel.
 *   The panel and any modal above it are fully accessible (focus moves into the panel/modal, `Escape` closes the modal first and the panel on a second press, ARIA labels).
 
 **6.3. Mobile Fallback (The 2D UI)**
@@ -73,11 +73,10 @@ Each room object maps to a fixed content slice; the object is clickable only onc
 
 | Room Object | Content | Source |
 | :--- | :--- | :--- |
-| Bed | About me | `items.about` (body, philosophy, photo) |
+| Bookshelf | About me, plus the journal list once it has entries | `items.about` (body, philosophy, photo), `portfolio.journalEntries` |
 | Monitor | Projects | `portfolio.projects`, `items.showcase` |
 | PC | Tech stack & services | `items.stack` |
 | Poster | Work experience | `items.about.experiences` |
-| Bookshelf | Journal | `portfolio.journalEntries` |
 | Phone | Contact | `items.contact` |
 
 | Document / Object | Fields | Type | Description |
@@ -85,7 +84,7 @@ Each room object maps to a fixed content slice; the object is clickable only onc
 | `project` | `title`, `coverImage`, `gallery`, `role`, `highlights`, `outcomes`, `techStack`, `links`, `body` | String, Image, Array, PortableText | Standard portfolio project data; coverImage/gallery are screenshots shown on the showcase and in the project detail. |
 | `journalEntry` | `title`, `date`, `body` | String, Date, PortableText | For ongoing learning (e.g., language milestones, framework exploration). |
 
-The earlier `workspaceConfig`/`deskObject` schema (CMS-configurable object list) is not used by the frontend; the room's six objects and their mapping are fixed in code.
+The earlier `workspaceConfig`/`deskObject` schema (CMS-configurable object list) is not used by the frontend; the room's five objects and their mapping are fixed in code.
 
 ## 8. Edge Cases and Failure States
 

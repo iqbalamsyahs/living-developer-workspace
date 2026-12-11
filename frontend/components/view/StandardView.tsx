@@ -61,7 +61,7 @@ export function StandardView({ portfolio, onToggleHUD, onOpen, resumeHref }: Sta
     { id: "about", room: "about", on: !!about },
     { id: "projects", room: "showcase", on: projects.length > 0 },
     { id: "stack", room: "stack", on: !!stackContent?.stack?.length },
-    { id: "journal", room: "journal", on: journalEntries.length > 0 },
+    { id: "journal", room: "about", on: journalEntries.length > 0 },
     { id: "contact", room: "contact", on: true },
   ];
   const chips = rail.filter((r) => r.on);
@@ -132,7 +132,7 @@ export function StandardView({ portfolio, onToggleHUD, onOpen, resumeHref }: Sta
                   className="flex h-11 items-center gap-2 rounded-md border border-line bg-surface pl-1.5 pr-3 text-sm text-text-secondary transition-colors hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary aria-[current]:border-primary aria-[current]:text-primary"
                 >
                   <RoomIcon id={c.room} className="h-8 w-8" />
-                  {ROOM_LABELS[c.room]}
+                  {c.id === "journal" ? "Journal" : ROOM_LABELS[c.room]}
                 </a>
               </li>
             ))}
@@ -239,7 +239,7 @@ export function StandardView({ portfolio, onToggleHUD, onOpen, resumeHref }: Sta
         )}
 
         {journalEntries.length > 0 && (
-          <Section id="journal" room="journal" lit={lit} title={ROOM_LABELS.journal}>
+          <Section id="journal" room="about" lit={lit} title="Journal">
             <div className="flex flex-col gap-4 md:grid md:grid-cols-2">
               {journalEntries.map((entry) => {
                 const preview = journalPreview(entry.body);

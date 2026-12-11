@@ -29,6 +29,7 @@ test("each object turns on only with its own content, in nav order", () => {
   assert.deepEqual(activeRoomIds(p), ROOM_ORDER);
   assert.deepEqual(activeRoomIds(buildPortfolio({ profile: { _id: "profile", services: [{ name: "a", description: "b" }] } })), ["stack"]);
   assert.deepEqual(activeRoomIds(buildPortfolio({ profile: { _id: "profile", philosophy: "x" } })), ["about"]);
+  assert.deepEqual(activeRoomIds(buildPortfolio({ journalEntries: [{ _id: "j1" }] })), ["about"]);
   assert.deepEqual(activeRoomIds(buildPortfolio({ profile: { _id: "profile", contact: { email: "" } } })), []);
 });
 

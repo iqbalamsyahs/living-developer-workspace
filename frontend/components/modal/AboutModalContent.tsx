@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import type { ContentItem } from "@/lib/portfolio";
 import { ModalHeader } from "@/components/ui/ModalHeader";
 import { ExperienceTimeline } from "@/components/ExperienceTimeline";
@@ -10,15 +11,17 @@ import { toPlainText } from "@/lib/portfolio";
 interface AboutModalContentProps {
   content: ContentItem;
   onClose: () => void;
+  /** Extra sections under the bio. */
+  children?: ReactNode;
 }
 
 const JP_CHARS = /[぀-ヿ㐀-䶿一-鿿]/;
 
 /**
  * About modal: narrative bio, a one-line philosophy, then the
- * career timeline. Opened by the open book on the desk.
+ * career timeline. Opened by the bookshelf.
  */
-export function AboutModalContent({ content, onClose }: AboutModalContentProps) {
+export function AboutModalContent({ content, onClose, children }: AboutModalContentProps) {
   const hasJapanese = JP_CHARS.test(toPlainText(content.body));
 
   return (
@@ -47,6 +50,8 @@ export function AboutModalContent({ content, onClose }: AboutModalContentProps) 
             {content.philosophy}
           </blockquote>
         )}
+
+        {children}
       </div>
 
       {content.experiences && content.experiences.length > 0 && (

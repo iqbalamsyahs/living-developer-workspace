@@ -3,16 +3,15 @@ import { phoneApps } from "./phone.ts";
 
 export type Vec3 = [number, number, number];
 
-export type RoomId = "about" | "showcase" | "stack" | "experience" | "journal" | "contact";
+export type RoomId = "about" | "showcase" | "stack" | "experience" | "contact";
 
-export const ROOM_ORDER: RoomId[] = ["about", "showcase", "stack", "experience", "journal", "contact"];
+export const ROOM_ORDER: RoomId[] = ["about", "showcase", "stack", "experience", "contact"];
 
 export const ROOM_LABELS: Record<RoomId, string> = {
   about: "About",
   showcase: "Projects",
   stack: "Stack",
   experience: "Experience",
-  journal: "Journal",
   contact: "Contact",
 };
 
@@ -80,7 +79,7 @@ const KEY = 0.062;
 const keyAt = (col: number, row: number, cols = 1, color = "#2b2b31") =>
   fromSketch(1.745 + col * KEY, 0.8 + row * KEY, 1.145, cols * KEY - 0.01, 0.052, 0.018, color, PLASTIC);
 
-/** Non-clickable furniture: room shell, window, lamp, desk, keyboard, mouse, chair, rug, wall shelf, plant. */
+/** Non-clickable furniture: room shell, window, lamp, desk, keyboard, mouse, chair, rug, wall shelf, bed, plant. */
 export const DECOR: Box[] = [
   // Room shell
   fromSketch(0, 0, -0.2, 6, 6, 0.19, "#2a1d17"), // subfloor (shows in plank gaps)
@@ -151,6 +150,17 @@ export const DECOR: Box[] = [
   fromSketch(3.2, 2.6, 0, 2.2, 2.6, 0.02, "#7a5c8a", { mat: "fabric", part: "rug" }),
   fromSketch(3.35, 2.75, 0, 1.9, 2.3, 0.022, "#6a4e7a", { mat: "fabric", part: "rug" }), // inner border
 
+  // Bed
+  fromSketch(0.2, 3.2, 0.12, 2, 2.6, 0.25, "#4a3a33", WOOD), // frame
+  ...legs(0.24, 3.24, 2.08, 5.68, 0.08, 0, 0.12, "#3a2d27", WOOD),
+  fromSketch(0.2, 3.1, 0, 2, 0.1, 1.0, "#4a3a33", WOOD), // headboard
+  fromSketch(0.3, 3.2, 0.45, 1.8, 0.03, 0.45, "#5a4a72", { mat: "fabric", part: "cushion" }), // headboard cushion
+  fromSketch(0.25, 3.22, 0.37, 1.9, 2.53, 0.2, "#d8c9b8", { mat: "fabric", part: "mattress" }), // mattress
+  fromSketch(0.32, 3.3, 0.57, 0.8, 0.45, 0.1, "#ece2d4", { mat: "fabric", part: "pillow" }), // pillow
+  fromSketch(1.28, 3.3, 0.57, 0.8, 0.45, 0.1, "#ece2d4", { mat: "fabric", part: "pillow" }), // pillow
+  fromSketch(0.22, 4.0, 0.57, 1.96, 1.78, 0.06, "#b5544d", { mat: "fabric", part: "blanket" }), // blanket
+  fromSketch(0.22, 3.9, 0.57, 1.96, 0.2, 0.08, "#c9665e", { mat: "fabric", part: "blanket" }), // blanket fold
+
   // Plant
   fromSketch(5.25, 5.15, 0, 0.5, 0.5, 0.4, "#a8613f", { mat: "ceramic", shape: "cylinder" }), // pot
   fromSketch(5.28, 5.18, 0.4, 0.44, 0.44, 0.01, "#3a2a20", { shape: "cylinder" }), // soil
@@ -178,7 +188,6 @@ export const MONITOR_SCREEN = fromSketch(1.62, 0.44, 1.5, 1.16, 0.025, 0.62, "#1
 // [indent, width] of each fake code line, top to bottom.
 const CODE_LINES: [number, number][] = [[0, 0.42], [0.06, 0.6], [0.12, 0.34], [0.12, 0.52], [0.06, 0.2], [0, 0.12], [0, 0.48], [0.06, 0.38]];
 const bookshelfCenter: Vec3 = [5.2, 1.3, 0.45];
-const bedFrame = fromSketch(0.2, 3.2, 0.12, 2, 2.6, 0.25, "#4a3a33", WOOD);
 const pc = fromSketch(3.0, 0.35, 1.12, 0.38, 0.85, 0.82, "#3a3d47", PLASTIC);
 const poster = fromSketch(0, 4.0, 2.0, 0.04, 1.2, 1.4, "#1c1a22", WOOD);
 // The whole phone is unlit (glow): it is held up to the camera, where baked lamp light would tint it.
@@ -190,17 +199,14 @@ export const PHONE_SCREEN = fromSketch(1.266, 1.006, 1.134, 0.148, 0.313, 0.002,
 export const OBJECTS: { showcase: { boxes: Box[] } } & Record<Exclude<RoomId, "showcase">, { boxes: Box[]; camera: CameraPose }> = {
   about: {
     boxes: [
-      bedFrame,
-      ...legs(0.24, 3.24, 2.08, 5.68, 0.08, 0, 0.12, "#3a2d27", WOOD),
-      fromSketch(0.2, 3.1, 0, 2, 0.1, 1.0, "#4a3a33", WOOD), // headboard
-      fromSketch(0.3, 3.2, 0.45, 1.8, 0.03, 0.45, "#5a4a72", { mat: "fabric", part: "cushion" }), // headboard cushion
-      fromSketch(0.25, 3.22, 0.37, 1.9, 2.53, 0.2, "#d8c9b8", { mat: "fabric", part: "mattress" }), // mattress
-      fromSketch(0.32, 3.3, 0.57, 0.8, 0.45, 0.1, "#ece2d4", { mat: "fabric", part: "pillow" }), // pillow
-      fromSketch(1.28, 3.3, 0.57, 0.8, 0.45, 0.1, "#ece2d4", { mat: "fabric", part: "pillow" }), // pillow
-      fromSketch(0.22, 4.0, 0.57, 1.96, 1.78, 0.06, "#b5544d", { mat: "fabric", part: "blanket" }), // blanket
-      fromSketch(0.22, 3.9, 0.57, 1.96, 0.2, 0.08, "#c9665e", { mat: "fabric", part: "blanket" }), // blanket fold
+      fromSketch(4.6, 0.2, 0, 0.05, 0.5, 2.6, "#8a5e41", WOOD), // side
+      fromSketch(5.75, 0.2, 0, 0.05, 0.5, 2.6, "#8a5e41", WOOD), // side
+      fromSketch(4.65, 0.2, 0, 1.1, 0.03, 2.6, "#6b4a3a", WOOD), // back
+      fromSketch(4.65, 0.2, 2.55, 1.1, 0.5, 0.05, "#8a5e41", WOOD), // top
+      ...[0, 0.62, 1.24, 1.86].map((z) => fromSketch(4.65, 0.23, z, 1.1, 0.47, z === 0 ? 0.08 : 0.04, "#8a5e41", WOOD)), // shelves
+      ...[0.08, 0.66, 1.28, 1.9].flatMap((z, s) => bookRow(4.67, 5.72 - s * 0.12, 0.26, 0.36, z, 1, s * 3)), // books
     ],
-    camera: cameraFor(bedFrame.position, [3, 2.2, 3]),
+    camera: cameraFor(bookshelfCenter, [3.2, 1.3, 4.1]),
   },
   showcase: {
     boxes: [
@@ -243,17 +249,6 @@ export const OBJECTS: { showcase: { boxes: Box[] } } & Record<Exclude<RoomId, "s
       fromSketch(0.045, 4.06, 2.06, 0.005, 1.08, 0.3, "#3d4a66"), // sea
     ],
     camera: cameraFor(poster.position, [3.0, 0.5, 2.0]),
-  },
-  journal: {
-    boxes: [
-      fromSketch(4.6, 0.2, 0, 0.05, 0.5, 2.6, "#8a5e41", WOOD), // side
-      fromSketch(5.75, 0.2, 0, 0.05, 0.5, 2.6, "#8a5e41", WOOD), // side
-      fromSketch(4.65, 0.2, 0, 1.1, 0.03, 2.6, "#6b4a3a", WOOD), // back
-      fromSketch(4.65, 0.2, 2.55, 1.1, 0.5, 0.05, "#8a5e41", WOOD), // top
-      ...[0, 0.62, 1.24, 1.86].map((z) => fromSketch(4.65, 0.23, z, 1.1, 0.47, z === 0 ? 0.08 : 0.04, "#8a5e41", WOOD)), // shelves
-      ...[0.08, 0.66, 1.28, 1.9].flatMap((z, s) => bookRow(4.67, 5.72 - s * 0.12, 0.26, 0.36, z, 1, s * 3)), // books
-    ],
-    camera: cameraFor(bookshelfCenter, [2.5, 1.0, 3.0]),
   },
   contact: {
     boxes: [
@@ -358,11 +353,10 @@ export function activeRoomIds(p: PortfolioData): RoomId[] {
   const stack = p.items.stack;
   const contact = p.items.contact.contact;
   const active: Record<RoomId, boolean> = {
-    about: about.body.length > 0 || !!about.philosophy || !!about.photo?.asset?._ref,
+    about: about.body.length > 0 || !!about.philosophy || !!about.photo?.asset?._ref || p.journalEntries.length > 0,
     showcase: p.projects.length > 0,
     stack: !!stack.stack?.length || !!stack.services?.length,
     experience: !!about.experiences?.length,
-    journal: p.journalEntries.length > 0,
     contact: phoneApps(contact).length > 0,
   };
   return ROOM_ORDER.filter((id) => active[id]);

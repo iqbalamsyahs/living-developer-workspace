@@ -3,14 +3,6 @@ import type { RoomId } from "@/lib/room";
 
 /** Flat low-poly icons for each room object, in the scene's night-palette colors. */
 const ICONS: Record<RoomId, ReactNode> = {
-  about: (
-    <>
-      <rect x="4" y="30" width="40" height="10" fill="#4a3a33" />
-      <rect x="6" y="20" width="36" height="12" fill="#d8c9b8" />
-      <rect x="8" y="22" width="12" height="6" fill="#d8c9b8" />
-      <rect x="6" y="28" width="36" height="8" fill="#b5544d" />
-    </>
-  ),
   showcase: (
     <>
       <rect x="20" y="36" width="8" height="4" fill="#2a2a2a" />
@@ -31,7 +23,7 @@ const ICONS: Record<RoomId, ReactNode> = {
       <polygon points="14,12 34,12 24,24" fill="#4a3a33" />
     </>
   ),
-  journal: (
+  about: (
     <>
       <rect x="6" y="30" width="36" height="6" fill="#8a5e41" />
       <rect x="8" y="22" width="30" height="6" fill="#c9915a" />

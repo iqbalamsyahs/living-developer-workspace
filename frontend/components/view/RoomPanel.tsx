@@ -31,7 +31,29 @@ export function RoomPanel({ id, portfolio, onClose, onOpenItem }: RoomPanelProps
         <AboutModalContent
           content={{ ...items.about, title: ROOM_LABELS.about, experiences: undefined }}
           onClose={onClose}
-        />
+        >
+          {journalEntries.length > 0 && (
+            <section className="mt-8">
+              <h3 className="mb-3 font-display text-lg text-text-primary">Journal</h3>
+              <ul>
+                {journalEntries.map((entry) => (
+                  <li key={entry.id}>
+                    <button
+                      type="button"
+                      onClick={() => onOpenItem(entry.id)}
+                      className="flex w-full flex-col items-start gap-0.5 border-t border-line py-3 text-left transition-colors hover:text-primary"
+                    >
+                      <span className="font-display text-sm text-text-primary">{entry.title}</span>
+                      {entry.date && (
+                        <span className="font-mono text-xs uppercase tracking-wide text-text-secondary">{entry.date}</span>
+                      )}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </AboutModalContent>
       );
       break;
     case "stack":
@@ -44,29 +66,6 @@ export function RoomPanel({ id, portfolio, onClose, onOpenItem }: RoomPanelProps
           <div className="flex-1 overflow-y-auto p-8">
             <ExperienceTimeline experiences={items.about?.experiences ?? []} />
           </div>
-        </>
-      );
-      break;
-    case "journal":
-      body = (
-        <>
-          <ModalHeader id="journal" title={ROOM_LABELS.journal} onClose={onClose} />
-          <ul className="flex flex-1 flex-col overflow-y-auto px-8 pb-8">
-            {journalEntries.map((entry) => (
-              <li key={entry.id}>
-                <button
-                  type="button"
-                  onClick={() => onOpenItem(entry.id)}
-                  className="flex w-full flex-col items-start gap-0.5 border-t border-line py-3 text-left transition-colors hover:text-primary"
-                >
-                  <span className="font-display text-sm text-text-primary">{entry.title}</span>
-                  {entry.date && (
-                    <span className="font-mono text-xs uppercase tracking-wide text-text-secondary">{entry.date}</span>
-                  )}
-                </button>
-              </li>
-            ))}
-          </ul>
         </>
       );
       break;
