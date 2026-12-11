@@ -3,30 +3,20 @@ import { categoryLabel, type SiteConfig, type StackCategory, type StackItem } fr
 
 export type PcPart = "cpu" | "gpu" | "npu" | "ram" | "ssd" | "fan";
 
-interface PcSlot {
-  part: PcPart;
-  /** The skills it stands for. */
-  category: StackCategory;
-  /** Share of the casing's height. */
-  share: number;
-}
-
-/** The components inside the casing, top to bottom. */
-export const PC_SLOTS: PcSlot[] = [
-  { part: "cpu", category: "language", share: 0.13 },
-  { part: "gpu", category: "framework", share: 0.21 },
-  { part: "npu", category: "ai", share: 0.24 },
-  { part: "ram", category: "tool", share: 0.16 },
-  { part: "ssd", category: "database", share: 0.13 },
-  { part: "fan", category: "cloud", share: 0.13 },
+/** The skills each component stands for, in reading order. */
+export const PC_SLOTS: { part: PcPart; category: StackCategory }[] = [
+  { part: "cpu", category: "language" },
+  { part: "gpu", category: "framework" },
+  { part: "npu", category: "ai" },
+  { part: "ram", category: "tool" },
+  { part: "ssd", category: "database" },
+  { part: "fan", category: "cloud" },
 ];
 
-/** Share of the casing's width that the components take, on its left. */
-export const PC_PARTS_WIDTH = 0.3;
-
-/** Opening the PC: when the first component and its row light up, and how long after that each next one does (ms). */
-export const PC_LIGHT_MS = 600;
-export const PC_LIGHT_STEP_MS = 100;
+/** The component whose skills show when the PC opens: the frameworks, or the first that has any. */
+export function firstPart(rows: StackRow[]): PcPart | null {
+  return (rows.find((r) => r.part === "gpu") ?? rows[0])?.part ?? null;
+}
 
 /** Width / height of the casing's opening (PC_OPENING in lib/room.ts). */
 export const PC_ASPECT = 0.81 / 0.78;

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { PC_ASPECT, PC_SLOTS, pcSize, stackRows } from "./pc.ts";
+import { firstPart, PC_ASPECT, pcSize, stackRows } from "./pc.ts";
 import { defaultSiteConfig, type StackItem } from "./portfolio.ts";
 
 const labels = defaultSiteConfig.categoryLabels;
@@ -21,7 +21,12 @@ test("stackRows survives odd CMS data", () => {
   ]);
 });
 
-test("slots fill the casing", () => assert.ok(Math.abs(PC_SLOTS.reduce((s, x) => s + x.share, 0) - 1) < 1e-9));
+test("the PC opens on the frameworks, or the first group there is", () => {
+  const rows = (...cats: string[]) => stackRows(cats.map((c) => item("x", c)), labels);
+  assert.equal(firstPart(rows("language", "framework")), "gpu");
+  assert.equal(firstPart(rows("tool", "language")), "cpu");
+  assert.equal(firstPart([]), null);
+});
 
 for (const [vw, vh] of [[800, 700], [1366, 768], [1440, 900], [2560, 1080]]) {
   test(`pcSize is pixel-aligned and clears the HUD at ${vw}x${vh}`, () => {

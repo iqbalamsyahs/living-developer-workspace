@@ -53,3 +53,11 @@ Kalimat AI: *"AI-assisted development: I plan, build and review with Claude Code
 
 ## Diserahkan ke pembuat
 Bentuk detail komponen, sudut putar persis, warna nyala, jarak dan ukuran teks (memakai token yang ada).
+
+## Revisi 2026-12-11: isi PC seperti aslinya, klik untuk melihat skill
+Disetujui pemilik setelah mencoba versi pertama; menggantikan "semua skill terbaca sekaligus".
+- Isi casing realistis: motherboard, CPU dengan pendingin air, RAM, SSD M.2, GPU tiga kipas, chip AI (NPU), kipas depan, penutup power supply, kabel, lampu RGB, bayangan sungguhan.
+- Tiap komponen berlabel ("GPU Frameworks") dan bisa diklik. Yang dipilih maju sedikit dan menyala; kartunya muncul di bawah, terhubung garis ke komponennya, sehingga tidak menutupi komponen lain. Klik komponen lain: kartu pindah.
+- PC berdiri lurus di kamar; baru berputar 15° ke arah kamera sambil kacanya terbuka saat didekati (usul pemilik).
+- Frameworks langsung terbuka di awal (bila kosong: kelompok pertama yang ada).
+- Pendekatan lain: komponen diambil ke depan kamera (lebih mencolok, tiap pindah menunggu animasi; tidak dipilih); modal (menutupi isi PC; dicoret).

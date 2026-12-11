@@ -87,22 +87,28 @@ def build(spec):
             name = next((n for n, a in named.items() if same_box(a, b)), f"{group}_{i}")
             obj = shapes.build(name, b)
             obj.data.materials.append(material(b))
-            turn = spec["turns"].get(group)
-            if turn:
-                # The mesh is turned, not the node: join() applies it, and nodes keep translation only.
-                pivot = shapes.to_bl(turn["pivot"])
-                obj.location = pivot + Matrix.Rotation(turn["yaw"], 3, "Z") @ (obj.location - pivot)
-                obj.rotation_euler.z = turn["yaw"]
             obj.parent = root
             obj.location = obj.location - root.location
     decor = bpy.data.objects["decor"]
     # frontend/lib/room-glb.test.ts compares this with the committed room.json, so a stale GLB fails the tests.
     with open(SPEC, "rb") as f:
         decor["room_json_sha256"] = hashlib.sha256(f.read()).hexdigest()
+    stack = bpy.data.objects["stack"]
+    for obj, color, mat in shapes.pc_cables():
+        obj.data.materials.append(material({"color": color, "mat": mat}))
+        obj.parent = stack
     for make in shapes.PERSONAL_PROPS:
         for obj, color, mat in make():
             obj.data.materials.append(material({"color": color, "mat": mat}))
             obj.parent = decor
+
+
+def pc_lights():
+    """Lights the inside of the PC. Both face into the casing, so what reaches the room is only bounce."""
+    strip = light("pc_strip", "AREA", [3.32, 1.9, 0.775], "#d9ccff", 4, size=0.5)
+    look_at(strip, [3.27, 1.3, 0.775])
+    fill = light("pc_fill", "AREA", [3.45, 1.6, 0.775], "#fff0dc", 1.6, size=0.6)
+    look_at(fill, [3.09, 1.5, 0.775])
 
 
 BAKE_SIZE = 4096
@@ -389,10 +395,10 @@ def main():
     color_management()
     build(spec)
     lights()
+    pc_lights()
     baked = merge_groups()
-    # These move or light up on their own: baked in, their shadow and bounce would stay behind.
-    loose = ["contact", "badge", *(g for g in spec["groups"] if g.startswith("pc_"))]
-    lifted = [o for name in loose for o in bpy.data.objects[name].children]
+    # These get picked up or swung aside: baked in, their shadow and bounce would stay behind.
+    lifted = [o for name in ("contact", "badge", "pc_door") for o in bpy.data.objects[name].children]
     for o in lifted:
         o.hide_render = True
     if "--no-bake" not in ARGS:

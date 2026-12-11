@@ -1,72 +1,89 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
-import type { Group } from "three";
-import { PC_LIGHT_MS, PC_LIGHT_STEP_MS, PC_SLOTS, type PcPart } from "@/lib/pc";
-import { FLIGHT_S, PC_HINGE, stepFlight, type FlightClock } from "@/lib/room";
-import { setBrightness, type RoomModel } from "./useRoomModel";
+import type { Group, Object3D } from "three";
+import { PC_SLOTS, type PcPart } from "@/lib/pc";
+import { FLIGHT_S, PC_CENTER, PC_HINGE, PC_YAW, stepFlight, type FlightClock, type Vec3 } from "@/lib/room";
+import { setBrightness, setLit, type RoomModel } from "./useRoomModel";
 
 const DOOR_OPEN = (110 * Math.PI) / 180;
-const DIM = 0.35;
+/** How far the picked component slides out of the casing. */
+const SLIDE = 0.04;
+const FROM_CENTER = PC_CENTER.map((v) => -v) as Vec3;
 
 export interface PcRigProps {
   open: boolean;
-  /** Components with skills to show; the others stay dark. */
-  filled: PcPart[];
-  /** The component pointed at in the list. */
+  /** The component whose skills are showing. */
+  picked: PcPart | null;
+  /** The component pointed at. */
   hot: PcPart | null;
   reducedMotion: boolean;
 }
 
-/** The PC's loose pieces: the glass swings open and the components light up, top to bottom, while it is open. */
-export function PcRig({ model, lit, open, filled, hot, reducedMotion }: PcRigProps & { model: RoomModel["pc"]; lit: boolean }) {
+/** The PC. Opening, it turns to the camera and its glass swings aside; the picked component slides out and lights up. */
+export function PcRig({ casing, model, lit, open, picked, hot, reducedMotion }: PcRigProps & { casing: Object3D; model: RoomModel["pc"]; lit: boolean }) {
   const invalidate = useThree((s) => s.invalidate);
+  const body = useRef<Group>(null);
   const door = useRef<Group>(null);
+  const slides = useRef<Partial<Record<PcPart, Group | null>>>({});
+  /** How far it has opened, 0 to 1. */
+  const progress = useRef(0);
   const flight = useRef<{ from: number; to: number; clock: FlightClock } | null>(null);
-  const target = open ? DOOR_OPEN : 0;
-  const lastTarget = useRef(0);
+  const lastOpen = useRef(false);
 
   useFrame((_, delta) => {
-    const g = door.current;
-    if (!g) return;
-    if (target !== lastTarget.current) {
-      flight.current = { from: g.rotation.y, to: target, clock: { elapsed: null, duration: reducedMotion ? 0 : FLIGHT_S } };
-      lastTarget.current = target;
+    if (open !== lastOpen.current) {
+      flight.current = { from: progress.current, to: open ? 1 : 0, clock: { elapsed: null, duration: reducedMotion ? 0 : FLIGHT_S } };
+      lastOpen.current = open;
     }
     const f = flight.current;
-    if (!f) return;
-    const { t, done } = stepFlight(f.clock, delta);
-    g.rotation.y = f.from + (f.to - f.from) * t;
-    if (done) flight.current = null;
-    invalidate();
+    if (f && body.current && door.current) {
+      const { t, done } = stepFlight(f.clock, delta);
+      progress.current = f.from + (f.to - f.from) * t;
+      body.current.rotation.y = PC_YAW * progress.current;
+      door.current.rotation.y = DOOR_OPEN * progress.current;
+      if (done) flight.current = null;
+      invalidate();
+    }
+
+    for (const { part } of PC_SLOTS) {
+      const g = slides.current[part];
+      if (!g) continue;
+      const to = open && picked === part ? SLIDE : 0;
+      const at = g.position.x;
+      if (at === to) continue;
+      g.position.x = reducedMotion || Math.abs(to - at) < 0.0005 ? to : at + (to - at) * (1 - Math.exp(-10 * Math.min(delta, 0.1)));
+      invalidate();
+    }
   });
 
-  /** How many slots, from the top, have had their turn to light up. */
-  const [reached, setReached] = useState(0);
-  if (!open && reached !== 0) setReached(0);
   useEffect(() => {
-    if (!open) return;
-    const timers = PC_SLOTS.map((_, i) => setTimeout(() => setReached(i + 1), reducedMotion ? 0 : PC_LIGHT_MS + i * PC_LIGHT_STEP_MS));
-    return () => timers.forEach(clearTimeout);
-  }, [open, reducedMotion]);
-
-  useEffect(() => {
-    PC_SLOTS.forEach(({ part }, i) => {
-      const on = open ? i < reached && filled.includes(part) : lit;
-      setBrightness(model.parts[part], !on ? DIM : !open || !hot ? 1 : hot === part ? 1.4 : 0.5);
-    });
+    for (const { part } of PC_SLOTS) {
+      if (!open) setLit(model.parts[part], lit);
+      else setBrightness(model.parts[part], part === picked ? 1.35 : part === hot ? 1.2 : 0.75);
+    }
     invalidate();
-  }, [model, open, lit, reached, filled, hot, invalidate]);
+  }, [model, open, lit, picked, hot, invalidate]);
 
   return (
-    <>
-      <group ref={door} position={PC_HINGE}>
-        <primitive object={model.door} />
+    <group ref={body} position={PC_CENTER}>
+      <group position={FROM_CENTER}>
+        <primitive object={casing} />
+        <group ref={door} position={PC_HINGE}>
+          <primitive object={model.door} />
+        </group>
+        {PC_SLOTS.map(({ part }) => (
+          <group
+            key={part}
+            ref={(g) => {
+              slides.current[part] = g;
+            }}
+          >
+            <primitive object={model.parts[part]} />
+          </group>
+        ))}
       </group>
-      {PC_SLOTS.map(({ part }) => (
-        <primitive key={part} object={model.parts[part]} />
-      ))}
-    </>
+    </group>
   );
 }

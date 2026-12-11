@@ -19,7 +19,7 @@ import { hireMeHref, resumeHref, type ContentItem, type PortfolioData } from "@/
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { useWebGL } from "@/hooks/useWebGL";
 import { sortJobs } from "@/lib/badges";
-import { stackRows, type PcPart } from "@/lib/pc";
+import { firstPart, stackRows, type PcPart } from "@/lib/pc";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { activeRoomIds, ROOM_LABELS, type RoomId } from "@/lib/room";
 import { SCENE_TIMEOUT_MS, shouldLeaveSplash, SPLASH_MIN_MS } from "@/lib/splash";
@@ -76,12 +76,14 @@ export function HomeClient({ portfolio }: HomeClientProps) {
   const [phoneMounted, setPhoneMounted] = useState(false);
   const [badgesMounted, setBadgesMounted] = useState(false);
   const [pcMounted, setPcMounted] = useState(false);
-  // The PC component pointed at in its list.
+  // The PC component whose skills are showing (null: the one it opens on), and the one pointed at.
+  const [pickedPart, setPickedPart] = useState<PcPart | null>(null);
   const [hotPart, setHotPart] = useState<PcPart | null>(null);
   const pcRows = useMemo(() => stackRows(portfolio.items.stack.stack, portfolio.siteConfig.categoryLabels), [portfolio]);
-  const pcFilled = useMemo(() => pcRows.map((r) => r.part), [pcRows]);
+  const pcPicked = pickedPart ?? firstPart(pcRows);
   if (focus === "stack" && !pcMounted) setPcMounted(true);
   if (focus !== "stack" && hotPart !== null) setHotPart(null);
+  if (!pcMounted && focus !== "stack" && pickedPart !== null) setPickedPart(null);
   // The ID badge to hold: the newest, unless one on the wall was clicked.
   const [badge, setBadge] = useState(0);
   const jobs = useMemo(() => sortJobs(portfolio.items.about?.experiences), [portfolio]);
@@ -251,7 +253,7 @@ export function HomeClient({ portfolio }: HomeClientProps) {
                 : null,
             }}
             pc={{
-              filled: pcFilled,
+              picked: pcPicked,
               hot: hotPart,
               ready: pcOpen,
               screen: pcMounted ? (
@@ -260,7 +262,8 @@ export function HomeClient({ portfolio }: HomeClientProps) {
                   aiNote={portfolio.items.stack.aiNote}
                   ready={pcOpen}
                   visible={onPc}
-                  hot={hotPart}
+                  picked={pcPicked}
+                  onPick={setPickedPart}
                   onHot={setHotPart}
                 />
               ) : null,

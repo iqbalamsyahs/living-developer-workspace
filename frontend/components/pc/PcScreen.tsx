@@ -1,25 +1,34 @@
 "use client";
 
 import { Fragment, useEffect, useRef, useState } from "react";
-import { PC_LIGHT_MS, PC_LIGHT_STEP_MS, PC_PARTS_WIDTH, PC_SLOTS, pcSize, type PcPart, type StackRow } from "@/lib/pc";
+import { PC_SLOTS, pcSize, type PcPart, type StackRow } from "@/lib/pc";
+import { pcZone } from "@/lib/room";
 
 interface PcScreenProps {
   rows: StackRow[];
   /** One sentence under the AI skills. */
   aiNote?: string;
-  /** The camera has arrived: the list can be used. */
+  /** The camera has arrived: the PC can be used. */
   ready: boolean;
   /** Shown while the PC is open or opening; fades out as it closes. */
   visible: boolean;
-  hot: PcPart | null;
+  /** The component whose skills are showing. */
+  picked: PcPart | null;
+  onPick: (part: PcPart) => void;
   onHot: (part: PcPart | null) => void;
 }
 
-const measure = () => pcSize(window.innerWidth, window.innerHeight);
+const measure = () => ({ ...pcSize(window.innerWidth, window.innerHeight), vh: window.innerHeight });
 
-/** The skills, laid over the open casing by DesktopScene: each row lines up with its 3D component, which shows through on the left. */
-export function PcScreen({ rows, aiNote, ready, visible, hot, onHot }: PcScreenProps) {
-  const [{ width, height }, setSize] = useState(measure);
+/** Share of the casing's width the card takes. */
+const CARD = 0.7;
+
+/**
+ * Laid over the open casing by DesktopScene: a button on each 3D component, and the picked one's skills on a card over
+ * the power supply's cover, tied to it by a line.
+ */
+export function PcScreen({ rows, aiNote, ready, visible, picked, onPick, onHot }: PcScreenProps) {
+  const [{ width, height, vh }, setSize] = useState(measure);
   const rootRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
@@ -28,61 +37,86 @@ export function PcScreen({ rows, aiNote, ready, visible, hot, onHot }: PcScreenP
     return () => window.removeEventListener("resize", onResize);
   }, []);
 
+  // Arriving lands keyboard focus on the component that is showing.
   useEffect(() => {
-    if (ready) rootRef.current?.focus({ preventScroll: true });
+    if (ready) rootRef.current?.querySelector<HTMLElement>("[aria-pressed=true]")?.focus({ preventScroll: true });
   }, [ready]);
+
+  const zones = PC_SLOTS.flatMap(({ part }) => {
+    const row = rows.find((r) => r.part === part);
+    if (!row) return [];
+    const z = pcZone(part, height, vh);
+    return [{ row, ...z, x: z.x + width / 2, y: z.y + height / 2 }];
+  });
+  const open = zones.find((z) => z.row.part === picked);
+  // The card is centred under its component, inside the casing.
+  const inset = 0.03 * width;
+  const cardLeft = open ? Math.min(Math.max(open.x - (CARD * width) / 2, inset), width - CARD * width - inset) : 0;
 
   return (
     <section
       ref={rootRef}
       aria-label="Stack"
-      tabIndex={-1}
       inert={!ready}
-      className={`relative outline-none! transition-opacity ease-in-out motion-reduce:transition-none ${
-        visible ? "opacity-100 delay-600 duration-450" : "opacity-0 duration-350"
+      className={`relative text-text-primary transition-opacity ease-in-out motion-reduce:transition-none ${
+        visible ? "opacity-100 delay-600 duration-450 starting:opacity-0" : "opacity-0 duration-350"
       }`}
       // Grows with the casing; the smallest text is 1em.
       style={{ width, height, fontSize: Math.max(14, height * 0.023) }}
     >
-      {PC_SLOTS.map(({ part, share }, i) => {
-        const row = rows.find((r) => r.part === part);
-        if (!row) return null;
-        const above = PC_SLOTS.slice(0, i).reduce((sum, s) => sum + s.share, 0);
-        return (
-          <div
-            key={part}
-            onPointerEnter={() => onHot(part)}
-            onPointerLeave={() => onHot(null)}
-            className="absolute inset-x-0 transition-opacity duration-300 starting:opacity-0 motion-reduce:transition-none"
-            style={{ top: `${above * 100}%`, height: `${share * 100}%`, paddingLeft: `${PC_PARTS_WIDTH * 100}%`, transitionDelay: `${PC_LIGHT_MS + i * PC_LIGHT_STEP_MS}ms` }}
+      {open && (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute w-px bg-primary/70 transition-all duration-300 motion-reduce:transition-none"
+          style={{ left: open.x, top: open.y + open.height / 2, bottom: 2 * inset }}
+        />
+      )}
+
+      {zones.map(({ row, x, y, width: w, height: h }) => (
+        <button
+          key={row.part}
+          type="button"
+          aria-pressed={row.part === picked}
+          onClick={() => onPick(row.part)}
+          onPointerEnter={() => onHot(row.part)}
+          onPointerLeave={() => onHot(null)}
+          className="group absolute cursor-pointer rounded-sm"
+          style={{ left: x - w / 2, top: y - h / 2, width: w, height: h }}
+        >
+          <span
+            className={`absolute bottom-full mb-1 flex items-baseline gap-[0.4em] whitespace-nowrap rounded-sm border bg-background/85 px-[0.5em] leading-normal transition-colors group-hover:border-primary group-aria-pressed:border-primary group-aria-pressed:text-primary ${
+              row.part === "fan" || row.part === "gpu" ? "left-0" : "left-1/2 -translate-x-1/2"
+            } border-line`}
           >
-            <div
-              className={`flex h-full flex-col overflow-y-auto pl-5 pr-5 transition-opacity duration-150 [scrollbar-color:var(--color-line)_transparent] [scrollbar-width:thin] motion-reduce:transition-none ${
-                hot && hot !== part ? "opacity-50" : ""
-              }`}
-            >
-              <div className="my-auto py-1">
-                <h2 className="flex items-baseline gap-2 font-display text-[1.15em] leading-snug text-primary">
-                  <span className="font-mono text-[0.87em] text-text-secondary uppercase">{part}</span>
-                  {row.label}
-                </h2>
-                <p className="leading-snug text-text-primary [overflow-wrap:anywhere]">
-                  {row.items.map((item, k) => (
-                    // Wraps between skills, not inside one.
-                    <Fragment key={k}>
-                      <span className="inline-block">
-                        {item}
-                        {k < row.items.length - 1 && " ·"}
-                      </span>{" "}
-                    </Fragment>
-                  ))}
-                </p>
-                {part === "npu" && aiNote && <p className="mt-1 leading-snug text-pretty text-text-secondary">{aiNote}</p>}
-              </div>
-            </div>
+            <span className="font-mono text-[0.87em] uppercase text-text-secondary">{row.part}</span>
+            {row.label}
+          </span>
+        </button>
+      ))}
+
+      <div
+        aria-live="polite"
+        className="absolute flex max-h-[45%] flex-col overflow-hidden rounded-md border border-primary/60 bg-surface transition-[left] duration-300 empty:hidden motion-reduce:transition-none"
+        style={{ left: cardLeft, width: CARD * width, bottom: inset }}
+      >
+        {open && (
+          <div className="overflow-y-auto px-[1.1em] py-[0.7em] [scrollbar-color:var(--color-line)_transparent] [scrollbar-width:thin]">
+            <h2 className="font-display text-[1.15em] leading-snug text-primary">{open.row.label}</h2>
+            <p className="leading-snug [overflow-wrap:anywhere]">
+              {open.row.items.map((item, k) => (
+                // Wraps between skills, not inside one.
+                <Fragment key={k}>
+                  <span className="inline-block">
+                    {item}
+                    {k < open.row.items.length - 1 && " ·"}
+                  </span>{" "}
+                </Fragment>
+              ))}
+            </p>
+            {open.row.part === "npu" && aiNote && <p className="mt-1 leading-snug text-pretty text-text-secondary">{aiNote}</p>}
           </div>
-        );
-      })}
+        )}
+      </div>
     </section>
   );
 }

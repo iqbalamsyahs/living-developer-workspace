@@ -48,11 +48,11 @@ interface BadgesState {
 }
 
 interface PcState {
-  /** The list laid over the open casing; null while it is closed. */
+  /** What is laid over the open casing; null while it is closed. */
   screen: ReactNode;
-  /** Components with skills to show. */
-  filled: PcPart[];
-  /** The component pointed at in the list. */
+  /** The component whose skills are showing. */
+  picked: PcPart | null;
+  /** The component pointed at. */
   hot: PcPart | null;
   /** The camera has arrived at the PC. */
   ready: boolean;
@@ -394,7 +394,7 @@ function RoomObject({
   phone?: PhoneProps;
   /** Only for "experience": the badges on the rail. */
   badges?: BadgesProps;
-  /** Only for "stack": the PC's loose pieces. */
+  /** Only for "stack": the PC opens and turns. */
   pc?: PcRigProps & { model: RoomModel["pc"] };
   /** False while a panel is open: the camera is framed on an object and the label would sit over it. */
   showLabel: boolean;
@@ -451,9 +451,14 @@ function RoomObject({
   }, [node, lit, phone]);
   return (
     <group {...handlers}>
-      {phone ? <PhoneRig node={node} lit={lit} {...phone} /> : <primitive object={node} />}
+      {phone ? (
+        <PhoneRig node={node} lit={lit} {...phone} />
+      ) : pc ? (
+        <PcRig casing={node} lit={lit} {...pc} />
+      ) : (
+        <primitive object={node} />
+      )}
       {badges && Array.from({ length: badges.count }, (_, i) => <BadgeRig key={i} index={i} lit={lit} {...badges} />)}
-      {pc && <PcRig lit={lit} {...pc} />}
       {lit && showLabel && (
         <Html position={labelAt} center pointerEvents="none" zIndexRange={[5, 0]}>
           <span className="pointer-events-none whitespace-nowrap rounded-sm border border-line bg-surface/90 px-2 py-1 font-mono text-xs text-text-primary">
@@ -693,7 +698,7 @@ export function DesktopScene({
                 portal,
               }}
               badges={{ ...badges, focus, reducedMotion, onArrive: onLanded, portal }}
-              pc={{ open: focus === "stack", filled: pc.filled, hot: pc.hot, reducedMotion }}
+              pc={{ open: focus === "stack", picked: pc.picked, hot: pc.hot, reducedMotion }}
               onReady={onReady}
             />
           </Suspense>

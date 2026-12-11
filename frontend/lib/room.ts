@@ -1,5 +1,5 @@
 import type { PortfolioData } from "./portfolio";
-import { PC_PARTS_WIDTH, PC_SLOTS, type PcPart } from "./pc.ts";
+import type { PcPart } from "./pc.ts";
 import { phoneApps } from "./phone.ts";
 
 export type Vec3 = [number, number, number];
@@ -19,7 +19,7 @@ export const ROOM_LABELS: Record<RoomId, string> = {
 export type Material = "wood" | "fabric" | "plastic" | "metal" | "glass" | "ceramic";
 export type Shape = "box" | "cylinder" | "sphere";
 /** Tag for the Blender build: these boxes get an organic builder instead of a beveled box. */
-export type Part = "mattress" | "pillow" | "blanket" | "cushion" | "curtain" | "shade" | "leaf" | "rug" | "slab" | "plate";
+export type Part = "mattress" | "pillow" | "blanket" | "cushion" | "curtain" | "shade" | "leaf" | "rug" | "slab" | "plate" | "fan";
 
 /** A room object in three.js space (y up); `position` is the center, `size` the bounding box. */
 export interface Box {
@@ -197,81 +197,116 @@ export const MONITOR_SCREEN = fromSketch(1.62, 0.44, 1.5, 1.16, 0.025, 0.62, "#1
 const CODE_LINES: [number, number][] = [[0, 0.42], [0.06, 0.6], [0.12, 0.34], [0.12, 0.52], [0.06, 0.2], [0, 0.12], [0, 0.48], [0.06, 0.38]];
 const bookshelfCenter: Vec3 = [5.2, 1.3, 0.45];
 
-// The PC is laid out square to the room; the Blender build turns it about PC_CENTER, so its glass faces past the bookshelf.
+// The PC stands square to the room. Opening, it turns about PC_CENTER, so that the camera in front of its glass clears the bookshelf.
 export const PC_CENTER: Vec3 = [3.26, 1.53, 0.775];
 export const PC_YAW = -Math.PI / 12;
-/** A point given from the PC's centre, in the turned PC. */
+/** A point given from the PC's centre, once it has turned. */
 const inPc = (dx: number, dy: number, dz: number): Vec3 => [
   PC_CENTER[0] + dx * Math.cos(PC_YAW) + dz * Math.sin(PC_YAW),
   PC_CENTER[1] + dy,
   PC_CENTER[2] - dx * Math.sin(PC_YAW) + dz * Math.cos(PC_YAW),
 ];
-/** The casing's open side, behind the glass. */
+/** The casing's open side, once it has turned. */
 export const PC_OPENING = { center: inPc(0.19, 0, 0), w: 0.81, h: 0.78 };
-/** The glass swings open on its rear edge. */
-export const PC_HINGE = inPc(0.194, 0, -0.425);
+/** The glass swings open on its rear edge; here as the PC stands square. */
+export const PC_HINGE: Vec3 = [PC_CENTER[0] + 0.194, PC_CENTER[1], PC_CENTER[2] - 0.425];
 export const PC_DOOR: Box[] = [fromSketch(3.452, 0.35, 1.12, 0.004, 0.85, 0.82, "#8fa3d9", GLOW)];
 
-const PC_PARTS_W = PC_PARTS_WIDTH * PC_OPENING.w;
-/** A box on a component, facing out of the casing: placed from its slot's centre (right, up), `lift` off the board. Round ones are discs. */
-type Chip = [right: number, up: number, w: number, h: number, lift: number, thick: number, color: string, round?: "round"];
-const PC_CHIPS: Record<PcPart, Chip[]> = {
+/** Something inside the casing, centred at (u, v) from the opening's bottom left as seen through the glass; `x` is its back, `t` its thickness. */
+const inCase = (u: number, v: number, w: number, h: number, x: number, t: number, color: string, opts?: BoxOpts) =>
+  fromSketch(x, 1.18 - u - w / 2, 1.14 + v - h / 2, t, w, h, color, opts);
+const disc = (u: number, v: number, d: number, x: number, t: number, color: string, opts?: BoxOpts) =>
+  inCase(u, v, d, d, x, t, color, { ...opts, part: "plate", radius: d / 2 });
+
+/** Surface of the motherboard. */
+const BOARD = 3.106;
+const RAM_U = [0.288, 0.316, 0.344, 0.372];
+const GPU_FANS_U = [0.285, 0.44, 0.595];
+const CASE_FANS_V = [0.305, 0.49, 0.675];
+
+/** What fills the casing around the clickable components. */
+const PC_INSIDES: Box[] = [
+  inCase(0.42, 0.485, 0.64, 0.53, 3.094, 0.012, "#1f4a40", PLASTIC), // motherboard
+  inCase(0.7, 0.61, 0.07, 0.25, BOARD, 0.1, "#3a3f4c", METAL), // rear ports' cover
+  inCase(0.53, 0.722, 0.22, 0.035, BOARD, 0.06, "#6a7080", METAL), // heatsinks
+  inCase(0.638, 0.61, 0.03, 0.16, BOARD, 0.06, "#6a7080", METAL),
+  ...RAM_U.map((u) => inCase(u, 0.615, 0.022, 0.21, BOARD, 0.008, "#15171d", PLASTIC)), // memory slots
+  inCase(0.53, 0.47, 0.21, 0.042, BOARD, 0.004, "#15171d", PLASTIC), // SSD slot
+  inCase(0.115, 0.47, 0.022, 0.11, BOARD, 0.03, "#15171d", PLASTIC), // power connector
+  inCase(0.44, 0.3, 0.34, 0.03, BOARD, 0.16, "#15171d", PLASTIC), // graphics card bracket
+  inCase(0.405, 0.1, 0.81, 0.2, 3.094, 0.33, "#2a2e38", METAL), // power supply cover
+  ...Array.from({ length: 14 }, (_, i) => inCase(0.08 + i * 0.05, 0.168, 0.03, 0.008, 3.424, 0.002, "#0a0a0d", PLASTIC)), // its vents
+  inCase(0.785, 0.6, 0.04, 0.17, 3.16, 0.2, "#22252e", PLASTIC), // rear fan
+  inCase(0.785, 0.6, 0.012, 0.16, 3.36, 0.004, "#b48cff", GLOW),
+  inCase(0.405, 0.77, 0.7, 0.008, 3.4, 0.012, "#b48cff", GLOW), // light strip
+];
+
+/** The components that open a group of skills. Each is a node of its own, so it can light up and slide out alone. */
+export const PC_PARTS: Record<PcPart, Box[]> = {
   cpu: [
-    [0, 0, 0.086, 0.086, 0, 0.012, "#b08a4a"], // pins
-    [0, 0, 0.074, 0.074, 0.012, 0.008, "#4f6b5a"], // substrate
-    [0, 0, 0.054, 0.054, 0.02, 0.012, "#d3d6de"], // lid
-    [-0.018, -0.018, 0.008, 0.008, 0.032, 0.002, "#ffb86b"], // corner mark
+    inCase(0.53, 0.61, 0.15, 0.15, BOARD, 0.02, "#4a4f5c", METAL), // mount
+    disc(0.53, 0.61, 0.138, 3.126, 0.07, "#22252e", PLASTIC), // water block
+    disc(0.53, 0.61, 0.126, 3.196, 0.003, "#6fd6c8", GLOW), // ring
+    disc(0.53, 0.61, 0.11, 3.199, 0.003, "#15171d", GLOW),
+    inCase(0.53, 0.61, 0.034, 0.034, 3.202, 0.003, "#d3f5ef", GLOW), // logo
   ],
   gpu: [
-    [0, -0.006, 0.216, 0.116, 0, 0.03, "#5a6070"], // shroud
-    [-0.053, -0.006, 0.096, 0.096, 0.03, 0.004, "#22242c", "round"],
-    [0.053, -0.006, 0.096, 0.096, 0.03, 0.004, "#22242c", "round"],
-    ...[-0.053, 0.053].flatMap((x): Chip[] => [
-      [x, -0.006, 0.084, 0.012, 0.034, 0.004, "#7a8192"], // blades
-      [x, -0.006, 0.012, 0.084, 0.034, 0.004, "#7a8192"],
-      [x, -0.006, 0.03, 0.03, 0.036, 0.006, "#9be7c4", "round"], // hub
+    inCase(0.44, 0.32, 0.5, 0.165, 3.27, 0.06, "#5a6070", METAL), // shroud
+    inCase(0.44, 0.32, 0.49, 0.155, 3.33, 0.006, "#2a2e38", PLASTIC),
+    ...GPU_FANS_U.flatMap((u) => [
+      disc(u, 0.32, 0.14, 3.336, 0.004, "#0e0f13", PLASTIC),
+      inCase(u, 0.32, 0.13, 0.13, 3.34, 0.004, "#6a7080", { mat: "plastic", part: "fan" }), // blades
+      disc(u, 0.32, 0.048, 3.345, 0.006, "#4a4f5c", METAL), // hub
+      disc(u, 0.32, 0.022, 3.351, 0.002, "#9be7c4", GLOW),
     ]),
-    [0, 0.06, 0.216, 0.01, 0, 0.032, "#9be7c4"], // light bar
+    inCase(0.44, 0.408, 0.5, 0.01, 3.27, 0.068, "#9be7c4", GLOW), // light bar
   ],
   npu: [
-    ...[-0.045, -0.015, 0.015, 0.045].flatMap((o): Chip[] => [
-      [o, 0, 0.008, 0.16, 0, 0.004, "#8f6fd6"], // traces
-      [0, o, 0.16, 0.008, 0, 0.004, "#8f6fd6"],
+    inCase(0.18, 0.61, 0.134, 0.134, BOARD, 0.012, "#4a3d73", PLASTIC),
+    ...[-0.045, -0.015, 0.015, 0.045].flatMap((o) => [
+      inCase(0.18 + o, 0.61, 0.006, 0.118, BOARD + 0.012, 0.002, "#8f6fd6", GLOW), // traces
+      inCase(0.18, 0.61 + o, 0.118, 0.006, BOARD + 0.012, 0.002, "#8f6fd6", GLOW),
     ]),
-    [0, 0, 0.124, 0.124, 0.004, 0.012, "#3a2f5a"],
-    [0, 0, 0.088, 0.088, 0.016, 0.012, "#6a4fa0"],
-    [0, 0, 0.044, 0.044, 0.028, 0.008, "#e2d2ff"], // core
+    inCase(0.18, 0.61, 0.094, 0.094, BOARD + 0.012, 0.024, "#7a5fb0", METAL),
+    inCase(0.18, 0.61, 0.046, 0.046, BOARD + 0.036, 0.004, "#e2d2ff", GLOW), // core
   ],
-  ram: [-0.075, -0.025, 0.025, 0.075].flatMap((x): Chip[] => [
-    [x, -0.006, 0.034, 0.092, 0, 0.036, "#4a5f8f"],
-    [x, 0.046, 0.034, 0.012, 0, 0.038, "#9fb8ff"], // light
+  ram: RAM_U.flatMap((u) => [
+    inCase(u, 0.615, 0.018, 0.19, BOARD, 0.07, "#4a5f8f", METAL),
+    inCase(u, 0.615, 0.018, 0.186, BOARD + 0.07, 0.01, "#9fb8ff", GLOW), // light
   ]),
   ssd: [
-    [0, 0, 0.2, 0.048, 0, 0.012, "#3f6b5a"],
-    [-0.055, 0, 0.06, 0.034, 0.012, 0.008, "#22242c"],
-    [0.015, 0, 0.06, 0.034, 0.012, 0.008, "#22242c"],
-    [0.072, 0, 0.03, 0.03, 0.012, 0.008, "#7cf0a8"],
+    inCase(0.53, 0.47, 0.2, 0.034, BOARD, 0.016, "#9a9da4", METAL),
+    ...Array.from({ length: 7 }, (_, i) => inCase(0.45 + i * 0.02, 0.47, 0.006, 0.028, BOARD + 0.016, 0.006, "#b9bcc4", METAL)), // fins
+    inCase(0.615, 0.47, 0.014, 0.014, BOARD + 0.016, 0.003, "#7cf0a8", GLOW),
   ],
-  fan: [
-    [0, 0, 0.098, 0.098, 0, 0.012, "#5a6070", "round"],
-    [0, 0, 0.084, 0.084, 0.012, 0.004, "#22242c", "round"],
-    [0, 0, 0.074, 0.014, 0.016, 0.004, "#7a8192"], // blades
-    [0, 0, 0.014, 0.074, 0.016, 0.004, "#7a8192"],
-    [0, 0, 0.028, 0.028, 0.018, 0.006, "#6f8fd6", "round"],
-  ],
+  fan: CASE_FANS_V.flatMap((v) => [
+    inCase(0.045, v, 0.05, 0.165, 3.14, 0.25, "#2a2e38", PLASTIC),
+    inCase(0.045, v, 0.016, 0.15, 3.39, 0.004, "#6f8fd6", GLOW),
+  ]),
 };
-/** The components, down the left of the opening and just behind it, each in its slot. Unlit, so each can light up alone. */
-export const PC_PARTS = Object.fromEntries(
-  PC_SLOTS.map(({ part, share }, i) => {
-    const above = PC_SLOTS.slice(0, i).reduce((sum, s) => sum + s.share, 0);
-    const z = 1.92 - (above + share / 2) * PC_OPENING.h;
-    const y = 1.18 - PC_PARTS_W / 2;
-    const boxes = PC_CHIPS[part].map(([right, up, w, h, lift, thick, color, round]) =>
-      fromSketch(3.38 + lift, y - right - w / 2, z + up - h / 2, thick, w, h, color, round ? { glow: true, part: "plate", radius: w / 2 } : GLOW),
-    );
-    return [part, boxes];
-  }),
-) as Record<PcPart, Box[]>;
+
+/** Where each component shows through the opening: centre and size as `inCase`, and how far its face is behind the opening. */
+export const PC_ZONES: Record<PcPart, { u: number; v: number; w: number; h: number; depth: number }> = {
+  cpu: { u: 0.53, v: 0.61, w: 0.15, h: 0.15, depth: 0.25 },
+  gpu: { u: 0.44, v: 0.325, w: 0.5, h: 0.175, depth: 0.11 },
+  npu: { u: 0.18, v: 0.61, w: 0.134, h: 0.134, depth: 0.31 },
+  ram: { u: 0.33, v: 0.615, w: 0.11, h: 0.19, depth: 0.265 },
+  ssd: { u: 0.53, v: 0.47, w: 0.2, h: 0.04, depth: 0.32 },
+  fan: { u: 0.045, v: 0.49, w: 0.05, h: 0.54, depth: 0.06 },
+};
+
+/**
+ * Where a component shows on the open casing drawn `height` px tall in a window `vh` px tall: its centre and size in px,
+ * from the opening's centre (down is positive). What sits deeper looks smaller and nearer the middle.
+ */
+export function pcZone(part: PcPart, height: number, vh: number) {
+  const { u, v, w, h, depth } = PC_ZONES[part];
+  const px = height / PC_OPENING.h;
+  const d = vh / 2 / px / Math.tan((CAMERA_FOV * Math.PI) / 360);
+  const s = (px * d) / (d + depth);
+  return { x: (u - PC_OPENING.w / 2) * s, y: (PC_OPENING.h / 2 - v) * s, width: w * s, height: h * s };
+}
+
 const badgeRail = fromSketch(0, 3.12, 2.74, 0.03, 0.76, 0.07, "#a9744f", WOOD);
 
 /** The badge's strip and lanyard are modelled in this colour; the scene gives each badge its own. */
@@ -335,7 +370,7 @@ export const OBJECTS: Record<"showcase" | "stack", { boxes: Box[] }> & Record<Ex
       fromSketch(3.09, 1.176, 1.14, 0.35, 0.004, 0.78, "#15161c", PLASTIC),
       fromSketch(3.09, 0.37, 1.14, 0.35, 0.81, 0.004, "#15161c", PLASTIC),
       fromSketch(3.09, 0.37, 1.916, 0.35, 0.81, 0.004, "#15161c", PLASTIC),
-      fromSketch(3.09, 1.176 - PC_PARTS_W, 1.144, 0.29, PC_PARTS_W, 0.772, "#1d222e", PLASTIC), // board the components sit on
+      ...PC_INSIDES,
       fromSketch(3.09, 1.2, 1.14, 0.34, 0.01, 0.78, "#2a2c34", PLASTIC), // front panel
       ...Array.from({ length: 6 }, (_, i) => fromSketch(3.14, 1.21, 1.3 + i * 0.07, 0.24, 0.003, 0.02, "#0a0a0d", PLASTIC)), // vents
       fromSketch(3.24, 1.21, 1.86, 0.04, 0.006, 0.03, "#7cf0a8", GLOW), // power button

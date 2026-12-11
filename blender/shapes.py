@@ -103,6 +103,25 @@ def plate(name, b):
     return _rounded_rect(name, b, (1, 2, 0))
 
 
+def fan(name, b):
+    """Nine swept blades facing +x."""
+    d = dims_bl(b["size"])
+    r, t = d.y / 2, d.x / 2
+    bm = bmesh.new()
+    for k in range(9):
+        a = 2 * math.pi * k / 9
+        # (angle, radius) around one blade: narrow at the hub, wide and swept forward at the rim.
+        edge = [(0, 0.25), (0.3, 0.6), (0.45, 1), (0.95, 1), (0.75, 0.6), (0.5, 0.25)]
+        rings = [[bm.verts.new((x, r * rr * math.cos(a + da), r * rr * math.sin(a + da))) for da, rr in edge] for x in (-t, t)]
+        bm.faces.new(rings[0])
+        bm.faces.new(rings[1])
+        for i in range(len(edge)):
+            j = (i + 1) % len(edge)
+            bm.faces.new((rings[0][i], rings[0][j], rings[1][j], rings[1][i]))
+    bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
+    return _finish(name, bm, to_bl(b["position"]))
+
+
 def _cube(cuts):
     bm = bmesh.new()
     bmesh.ops.create_cube(bm, size=1)
@@ -218,6 +237,7 @@ PARTS = {
     "rug": rug,
     "slab": slab,
     "plate": plate,
+    "fan": fan,
 }
 
 
@@ -329,8 +349,16 @@ def cable(name, points, radius=0.007):
 def cables():
     """Monitor and PC cables dropping behind the desk to the floor."""
     mon = cable("prop_cable_monitor", [[2.2, 1.5, 0.27], [2.2, 1.2, 0.22], [2.25, 1.13, 0.22], [2.3, 0.6, 0.23], [2.5, 0.01, 0.12]])
-    pc = cable("prop_cable_pc", [[3.37, 1.4, 0.37], [3.35, 1.2, 0.26], [3.15, 0.5, 0.25], [2.9, 0.01, 0.12]])
+    pc = cable("prop_cable_pc", [[3.26, 1.4, 0.36], [3.27, 1.2, 0.26], [3.15, 0.5, 0.25], [2.9, 0.01, 0.12]])
     return [(mon, "#141418", "plastic"), (pc, "#141418", "plastic")]
+
+
+def pc_cables():
+    """Inside the PC: cooling tubes to the roof, power cables out of the supply's cover."""
+    tubes = [cable(f"pc_tube_{i}", [[3.17, 1.79, 0.67 - o], [3.28, 1.85, 0.66 - o], [3.28, 1.9, 0.56 - o], [3.16, 1.91, 0.52 - o]], radius=0.012) for i, o in enumerate((0, 0.045))]
+    board = [cable(f"pc_atx_{i}", [[3.32, 1.33, 1.1 - o], [3.3, 1.46, 1.11 - o], [3.2, 1.6, 1.085 - o / 2], [3.13, 1.61, 1.065]], radius=0.006) for i, o in enumerate((0, 0.018, 0.036))]
+    gpu = [cable(f"pc_pcie_{i}", [[3.4, 1.33, 1.02 - o], [3.43, 1.42, 1.03 - o], [3.4, 1.47, 1.0 - o], [3.32, 1.47, 0.97 - o]], radius=0.006) for i, o in enumerate((0, 0.016))]
+    return [(t, "#1c1c22", "plastic") for t in tubes] + [(c, "#2b2b31", "fabric") for c in board] + [(c, "#c9784a", "fabric") for c in gpu]
 
 
 PERSONAL_PROPS = [guitar, figurine, band_poster, headphones, cables]

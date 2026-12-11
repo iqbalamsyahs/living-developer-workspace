@@ -2,10 +2,10 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { BADGE_ASPECT } from "./badges.ts";
 import { monitorFills } from "./desktop.ts";
-import { PC_ASPECT } from "./pc.ts";
+import { PC_ASPECT, type PcPart } from "./pc.ts";
 import { PHONE_ASPECT } from "./phone.ts";
 import { buildPortfolio } from "./portfolio.ts";
-import { activeRoomIds, advanceFlight, BADGE, CAMERA_FOV, clampTarget, easeInOut, monitorListPose, fitDistance, fromSketch, MONITOR_SCREEN, OBJECTS, ORBIT_LIMITS, OVERVIEW, PC_CENTER, PC_OPENING, PC_YAW, pcPose, PHONE_BODY, PHONE_SCREEN, ROOM_ORDER, screenFacingPose, stepFlight } from "./room.ts";
+import { activeRoomIds, advanceFlight, BADGE, CAMERA_FOV, clampTarget, easeInOut, monitorListPose, fitDistance, fromSketch, MONITOR_SCREEN, OBJECTS, ORBIT_LIMITS, OVERVIEW, PC_CENTER, PC_OPENING, PC_YAW, PC_ZONES, pcPose, pcZone, PHONE_BODY, PHONE_SCREEN, ROOM_ORDER, screenFacingPose, stepFlight } from "./room.ts";
 
 test("fromSketch maps sketch (x,y floor; z up) to a centered three.js box", () => {
   const b = fromSketch(0, 0, -0.2, 6, 6, 0.2, "#6b4a3a");
@@ -154,6 +154,17 @@ test("the turned PC stays on the desk and off the mouse pad", () => {
   for (const [x, z] of corners) assert.ok(x < 3.6 && x > 2.9 && z > 0.2 && z < 1.4);
   const [rear, front] = corners;
   assert.ok(front[0] + ((rear[0] - front[0]) * (front[1] - 1.08)) / (front[1] - rear[1]) >= 2.98);
+});
+
+test("pcZone: in the opening's plane it is plain scale, deeper it shrinks towards the middle", () => {
+  for (const part of Object.keys(PC_ZONES) as PcPart[]) {
+    const z = PC_ZONES[part];
+    const got = pcZone(part, 780, 900);
+    assert.ok(got.width < z.w * 1000 && got.width > z.w * 800, part);
+    assert.ok(Math.abs(got.x) <= Math.abs(z.u - 0.405) * 1000 && Math.abs(got.y) <= Math.abs(0.39 - z.v) * 1000, part);
+    // Stays inside the opening.
+    assert.ok(Math.abs(got.x) + got.width / 2 <= 405 && Math.abs(got.y) + got.height / 2 <= 390, part);
+  }
 });
 
 test("the PC's opening matches pc.ts", () => assert.ok(Math.abs(PC_OPENING.w / PC_OPENING.h - PC_ASPECT) < 1e-9));
