@@ -11,7 +11,7 @@ export const PORTFOLIO_QUERY = `{
     photo, availability, faq, "resumeFileUrl": resume.file.asset->url,
     _id, name, heroTagline, philosophy, bio, contact, resume, siteConfig,
     "experiences": experiences[]->{position, company, startDate, endDate, description},
-    stack, services
+    stack, aiNote, services
   },
   "projects": *[_type == "project"]|order(date desc){
     _id, title, date, summary, techStack, coverImage, gallery, role, highlights,

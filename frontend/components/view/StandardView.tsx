@@ -219,6 +219,9 @@ export function StandardView({ portfolio, onToggleHUD, onOpen, resumeHref }: Sta
                         <TechPill key={item.name} label={item.name} variant={CATEGORY_VARIANT[item.category] ?? "default"} />
                       ))}
                   </div>
+                  {category === "ai" && stackContent.aiNote && (
+                    <p className="mt-3 max-w-prose text-pretty text-sm leading-relaxed text-text-secondary">{stackContent.aiNote}</p>
+                  )}
                 </div>
               ))}
             </div>

@@ -166,6 +166,7 @@ export const profile = defineType({
                   {title: 'Tool', value: 'tool'},
                   {title: 'Cloud', value: 'cloud'},
                   {title: 'Database', value: 'database'},
+                  {title: 'AI', value: 'ai'},
                 ],
                 layout: 'radio',
               },
@@ -174,6 +175,13 @@ export const profile = defineType({
           ],
         }),
       ],
+    }),
+    defineField({
+      name: 'aiNote',
+      title: 'AI note',
+      description: 'One sentence shown under the AI skills: how you work with AI.',
+      type: 'text',
+      rows: 2,
     }),
     defineField({
       name: 'services',
@@ -303,6 +311,7 @@ export const profile = defineType({
             defineField({name: 'tool', title: 'Tool', type: 'string'}),
             defineField({name: 'cloud', title: 'Cloud', type: 'string'}),
             defineField({name: 'database', title: 'Database', type: 'string'}),
+            defineField({name: 'ai', title: 'AI', type: 'string'}),
           ],
         }),
         defineField({

@@ -1,6 +1,6 @@
 // Usage: node content/build-import.mjs  ->  content/content.ndjson
 import { writeFileSync } from "node:fs";
-import { bio, email, experiences, faq, philosophy, photo, projects, services, socials, stack } from "./data.mjs";
+import { aiNote, bio, email, experiences, faq, philosophy, photo, projects, services, socials, stack } from "./data.mjs";
 
 const keyed = (prefix, items) => items.map((item, i) => ({ _key: `${prefix}${i}`, ...item }));
 // `_sanityAsset` sits on the image object itself; the importer uploads the URL and writes `asset._ref`.
@@ -60,6 +60,7 @@ const docs = [
     availability: { isAvailable: true, statusText: "Available for work", timezone: "Asia/Jakarta" },
     experiences: experiences.map((e, i) => ({ _type: "reference", _key: `e${i}`, _ref: e.id })),
     stack: keyed("st", stack),
+    aiNote,
     services: keyed("sv", services),
     faq: keyed("fq", faq),
     contact: {

@@ -6,7 +6,7 @@ const raw = readFileSync(new URL("./content.ndjson", import.meta.url), "utf8");
 const docs = raw.trim().split("\n").map((l) => JSON.parse(l));
 const ofType = (t) => docs.filter((d) => d._type === t);
 
-const CATEGORIES = ["framework", "language", "tool", "cloud", "database"];
+const CATEGORIES = ["framework", "language", "tool", "cloud", "database", "ai"];
 const PUBLIC_URLS = [
   "https://vyneapple.com/",
   "https://apps.vyneapple.com/",
@@ -47,9 +47,9 @@ test("project slugs are unique", () => {
   assert.equal(new Set(slugs).size, 8);
 });
 
-test("every stack item has a known category and there are 20", () => {
+test("every stack item has a known category and there are 26", () => {
   const stack = ofType("profile")[0].stack;
-  assert.equal(stack.length, 20);
+  assert.equal(stack.length, 26);
   for (const s of stack) assert.ok(CATEGORIES.includes(s.category), `${s.name}: ${s.category}`);
 });
 

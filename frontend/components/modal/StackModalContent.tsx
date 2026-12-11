@@ -20,6 +20,7 @@ const CATEGORY_VARIANT: Record<StackCategory, "default" | "language" | "tool"> =
   tool: "tool",
   cloud: "default",
   database: "default",
+  ai: "default",
 };
 
 const DEFAULT_LABELS: Record<StackCategory, string> = {
@@ -28,6 +29,7 @@ const DEFAULT_LABELS: Record<StackCategory, string> = {
   tool: "Tools",
   cloud: "Cloud & Infra",
   database: "Databases",
+  ai: "AI",
 };
 
 /**

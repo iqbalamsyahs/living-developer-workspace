@@ -5,11 +5,15 @@ const IMG = (id) => `https://framerusercontent.com/images/${id}`;
 export const email = "ialamsyah92@gmail.com";
 
 export const stack = [
-  ...["Laravel", "React JS", "Vue JS", "Express JS", "Tailwind CSS", "Bootstrap", "Redux", "Pinia", "Axios"].map((name) => ({ name, category: "framework" })),
+  ...["Next.js", "React JS", "Laravel", "Vue JS", "Svelte", "Express JS", "Tailwind CSS", "Bootstrap", "Redux", "Pinia", "Axios"].map((name) => ({ name, category: "framework" })),
   ...["PHP", "JavaScript", "TypeScript"].map((name) => ({ name, category: "language" })),
-  ...["Git", "Node JS", "Jira", "Trello", "Figma", "Framer"].map((name) => ({ name, category: "tool" })),
+  ...["Sanity", "Git", "Node JS", "Jira", "Trello", "Figma", "Framer"].map((name) => ({ name, category: "tool" })),
   ...["MySQL", "MongoDB"].map((name) => ({ name, category: "database" })),
+  ...["Claude Code", "Codex", "Gemini"].map((name) => ({ name, category: "ai" })),
 ];
+
+export const aiNote =
+  "AI-assisted development: I plan, build and review with Claude Code, and switch models when a task needs it.";
 
 export const services = [
   { name: "Web Dev", description: "Developing fast, scalable, and high-performance web applications tailored to your needs." },

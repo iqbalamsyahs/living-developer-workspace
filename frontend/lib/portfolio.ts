@@ -9,7 +9,7 @@ export type ContentKind =
   | "showcase"
   | "contact";
 
-export type StackCategory = "framework" | "language" | "tool" | "cloud" | "database";
+export type StackCategory = "framework" | "language" | "tool" | "cloud" | "database" | "ai";
 
 export interface Experience {
   position: string;
@@ -109,6 +109,8 @@ export interface ContentItem {
   experiences?: Experience[];
   /** stack only: tech stack items. */
   stack?: StackItem[];
+  /** stack only: how the owner works with AI. */
+  aiNote?: string;
   /** stack only: professional services. */
   services?: Service[];
   /** contact only: contact details. */
@@ -156,6 +158,7 @@ export interface PortfolioPayload {
     bio?: PortableTextBlock[];
     experiences?: Experience[];
     stack?: StackItem[];
+    aiNote?: string;
     services?: Service[];
     contact?: Contact;
     photo?: RawImage;
@@ -252,6 +255,7 @@ export const defaultSiteConfig: SiteConfig = {
     tool: "Tools",
     cloud: "Cloud & Infra",
     database: "Databases",
+    ai: "AI",
   },
 };
 
@@ -325,6 +329,7 @@ export function buildPortfolio(payload: PortfolioPayload): PortfolioData {
     title: siteConfig.headings.stack,
     body: [],
     stack: profile?.stack,
+    aiNote: profile?.aiNote?.trim() || undefined,
     services: profile?.services,
   };
   const showcase: ContentItem = {
