@@ -37,7 +37,7 @@ Traditional developer portfolios rely on static lists and grids that tell visito
 | **Baked Night Bedroom** | MVP | React Three Fiber scene loading one script-built, light-baked `room.glb`, with five clickable room objects. |
 | **Mobile Fallback UI** | MVP | Completely separate 2D component tree rendered conditionally for mobile viewports, reusing the room's icons and palette. |
 | **Sanity-Driven Activation** | MVP | Each room object is clickable only when its mapped Sanity content is non-empty; empty objects stay inert and drop out of nav. |
-| **Right-Hand Content Panel** | MVP | A single panel component, reused by the objects without a screen of their own, slides in from the right when an object is clicked. |
+| **Objects That Open** | MVP | Each clicked object shows its content on itself: monitor, phone, PC, ID badges, book. |
 | **ISR Webhooks** | MVP | Sanity triggers Vercel/Next.js to regenerate static pages on content update. |
 | **Arbitrary 3D Uploads** | v2 | Upload custom `.gltf` models directly in Sanity Studio to render in the room. |
 | **Dynamic Positioning** | v2 | Drag-and-drop X, Y, Z coordinate mapping from within Sanity Studio. |
@@ -49,15 +49,15 @@ Traditional developer portfolios rely on static lists and grids that tell visito
 *   Must use React Three Fiber (`@react-three/fiber`) and Drei (`@react-three/drei`).
 *   A single night bedroom, modelled and light-baked by the bpy script in `blender/` (one `room.glb`): floor and two back walls, desk under the window, bed, bookshelf, wall shelf, rug, plant, plus personal props.
 *   Camera is a perspective camera (small fov) with free orbit within clamps: azimuth clamped to the room's open side, polar angle clamped above the floor and below the ceiling, zoom and pan clamped to stay inside the room.
-*   Clicking an object flies the camera (easing in and out) to a pose framing that object and opens the right-hand panel (6.2); the phone is lifted in front of the camera in step with it, carrying its own live screen (lock, home, Messages, Mail, Services). The PC's glass swings open on its components; clicking one shows its group of skills. Experience hangs on a wall rail as one ID badge per job, lifted the same way; ‹ › or the left/right arrows swap badges.
+*   Clicking an object flies the camera (easing in and out) to it, and its content shows on the object itself (6.2); the phone is lifted in front of the camera in step with it, carrying its own live screen (lock, home, Messages, Mail, Services). The PC's glass swings open on its components; clicking one shows its group of skills. Experience hangs on a wall rail as one ID badge per job, lifted the same way; ‹ › or the left/right arrows swap badges. About is the amber book on the shelf: it slides out and opens in the hand, About first, with the FAQ over the page.
 *   The monitor opens on its own 3D screen: live HTML on the glass shows the project list with the desk still in view. Opening a project grows its thumbnail over the screen while the camera moves in to read; one project is open at a time. `Escape` steps back: project, list, room. Clicking empty space or the close control flies back to the overview pose.
 *   Hovering a clickable object shows a glow, a pointer cursor, and a small label with the object's content name. Objects whose mapped Sanity content is empty are inert: no hover, no glow, not clickable, not in nav.
 *   Must include a global UI overlay (HTML outside the canvas) with a clear "Simple page" toggle to the Standard View and HUD nav buttons mirroring the clickable objects.
 
-**6.2. The Content Panel**
-*   When a room object other than the monitor, PC, phone or ID badges is clicked, the camera flies to it and a single right-hand panel opens with that object's content, replacing the old per-object modal overlay.
-*   Journal entries are listed in the About panel; clicking one opens the journal detail in a modal on top of the panel.
-*   The panel and any modal above it are fully accessible (focus moves into the panel/modal, `Escape` closes the modal first and the panel on a second press, ARIA labels).
+**6.2. Content on the Objects**
+*   No side panel: every object carries its own live HTML screen, laid out 1:1 at the size it is held or framed.
+*   Journal entries are listed under the bio in the book; clicking one opens the journal detail in a modal.
+*   The screens and any modal above them are fully accessible (focus moves in, `Escape` closes the modal first and the object on a second press, ARIA labels).
 
 **6.3. Mobile Fallback (The 2D UI)**
 *   Rely on CSS media queries or user-agent detection at the middleware level to block the load of the 3D canvas entirely on mobile to save bandwidth.
@@ -73,7 +73,7 @@ Each room object maps to a fixed content slice; the object is clickable only onc
 
 | Room Object | Content | Source |
 | :--- | :--- | :--- |
-| Bookshelf | About me, plus the journal list once it has entries | `items.about` (body, philosophy, photo), `portfolio.journalEntries` |
+| Book on the shelf | About me, plus the journal list once it has entries; the FAQ on the next spread | `items.about` (body, philosophy, photo), `portfolio.journalEntries`, `profile.faq` |
 | Monitor | Projects | `portfolio.projects`, `items.showcase` |
 | PC | Tech stack by category (CPU = languages, GPU = frameworks, NPU = AI, RAM = tools, SSD = databases, fan = cloud) | `items.stack.stack`, `items.stack.aiNote` |
 | ID badges on the wall rail | Work experience | `items.about.experiences` |

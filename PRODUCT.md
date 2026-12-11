@@ -27,7 +27,7 @@ The site is its own proof: a code-built 3D night bedroom (no model files) driven
 
 ## Operating Context
 
-- Desktop with WebGL: 3D bedroom, objects open a right-hand content panel.
+- Desktop with WebGL: 3D bedroom, objects open in place, each showing its content on itself.
 - Mobile, no WebGL, or opt-in: Standard View, a linear 2D page; the 3D bundle never loads.
 - Content edited in Sanity Studio; ISR revalidation via webhook.
 
@@ -54,4 +54,4 @@ The site is its own proof: a code-built 3D night bedroom (no model files) driven
 
 ## Accessibility & Inclusion
 
-Keyboard reachable panel and modals (focus moves in, Esc closes modal then panel), `prefers-reduced-motion` honored, body text WCAG AA on all surfaces.
+Keyboard reachable objects and modals (focus moves in, Esc closes the modal, then the object), `prefers-reduced-motion` honored, body text WCAG AA on all surfaces.

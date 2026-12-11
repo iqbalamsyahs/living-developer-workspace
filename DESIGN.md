@@ -41,8 +41,8 @@ Instead of standard drop shadows, we use **glows** (colored box-shadows) to repr
 ## 4. Screen Inventory
 1. **Boot Splash:** A full-screen, opaque CSS splash (brand mark + tagline) covering first paint and hydration. *Justification:* Prevents a blank screen and hides the server-rendered Standard View flipping to the 3D HUD on desktop.
 2. **The Bedroom (3D Hero - Desktop Only):** The primary view. A code-built night bedroom you free-orbit, with an intro card over it and a HUD overlay.
-3. **Room Panel (Slide-over):** A fixed right-hand panel that opens when a room object is clicked. Houses that object's Sanity content (About with the journal list). Stack opens the PC: its glass swings aside, each component is a labelled button, and the picked one slides out with its skills on a card below (frameworks first). Experience opens on 3D ID badges, newest job first, each strip in its own palette colour. Projects open on the monitor's own 3D screen, Contact on the 3D phone's: live HTML that rises with the model, on a night-purple to amber wallpaper.
-4. **Content Modal (Overlay):** A slide-over/centered dialog, opened for journal detail from the room panel, or project and journal detail from the Standard View. Stacks above the panel.
+3. **Objects That Open:** Every room object shows its Sanity content on itself. About opens the amber book from the shelf: photo, name and philosophy on the left page, bio and journal list on the right; a leaf turns to the FAQ. Stack opens the PC: its glass swings aside, each component is a labelled button, and the picked one slides out with its skills on a card below (frameworks first). Experience opens on 3D ID badges, newest job first, each strip in its own palette colour. Projects open on the monitor's own 3D screen, Contact on the 3D phone's: live HTML that rises with the model, on a night-purple to amber wallpaper.
+4. **Content Modal (Overlay):** A slide-over/centered dialog, opened for journal detail from the book, or project and journal detail from the Standard View. Stacks above everything.
 5. **Standard View (2D Fallback - Mobile & Opt-in):** A clean, linear feed of about, stack, projects, and journal, with small room-object icons beside each section heading. *Justification:* Ensures recruiters on mobile or older devices get immediate access to the resume and contact info.
 
 ## 5. User Flows
@@ -68,13 +68,12 @@ Instead of standard drop shadows, we use **glows** (colored box-shadows) to repr
 * **Z-Index 5 (Monitor and phone screens, ID badges, PC list):** Live HTML, 3D-transformed onto their surface. Monitor: list text ≥ 12px on screen, project text 1:1.
 * **Z-Index 10 (HUD):** `pointer-events-none` absolute layer; only its controls opt back into pointer events.
     * *Top Left:* Logo / Name mark.
-    * *Top Right:* Availability badge, Resume link, Contact button, Hire me, "Simple page" toggle (the Standard View) — shifted left of the panel while it's open.
-    * *Bottom Center:* Hint text, hidden while the panel is open: `"Drag to rotate · Scroll to zoom · Click an object to open it"`.
-    * *Right edge, vertically centered:* One icon button per active room object (hidden below `lg` while the panel is open, so it doesn't collide with the panel).
-    * *Bottom Left (only when no panel is open):* The intro card — name, tagline, resume button.
-* **Z-Index 10 (Room Panel):** Fixed to the right edge, `w-[min(28rem,50vw)]`, full height, replaces the intro card while an object is focused.
+    * *Top Right:* Availability badge, Resume link, Contact button, Hire me, "Simple page" toggle (the Standard View).
+    * *Bottom Center:* Hint text, hidden while an object is open: `"Drag to rotate · Scroll to zoom · Click an object to open it"`.
+    * *Right edge, vertically centered:* One icon button per active room object.
+    * *Bottom Left (only when no object is open):* The intro card — name, tagline, resume button.
 
-### Room Panel / Content Modal
+### Content Modal
 * **Header:** Title of the content and a close button (`ModalHeader` / per-content header).
 * **Metadata Bar:** A row of tech stack pills where relevant (e.g., Next.js, Figma, Google Sheets).
 * **Body:** PortableText rendered from Sanity (supports headers, lists, code blocks, and images), or a list (journal entries) that opens a further modal.
@@ -84,10 +83,9 @@ Instead of standard drop shadows, we use **glows** (colored box-shadows) to repr
 
 | Component | Variants | States | Justification |
 | :--- | :--- | :--- | :--- |
-| **HUD Nav Button** | One per active room object | Default, Hover, Focus-Visible, `aria-pressed` while its panel is open | Icon buttons mirroring the clickable room objects, usable with a keyboard. |
+| **HUD Nav Button** | One per active room object | Default, Hover, Focus-Visible, `aria-pressed` while its object is open | Icon buttons mirroring the clickable room objects, usable with a keyboard. |
 | **Tech Pill** | Default, Language, Tool | Default | Distinct visual markers for stack parsing (e.g., default for frameworks, language/tool variants for languages and design tools). |
 | **Room Object** | About, Showcase, Stack, Experience, Contact | Inert (empty content), Idle, Hover (Glow + Label) | Five fixed box groups in `frontend/lib/room.ts`; clickability and nav presence both derive from whether the object's mapped Sanity content is non-empty. |
-| **Room Panel** | One per room object | Open (slides in from the right), Closed | A single reusable panel component that renders different content per object id; replaces per-object modals. |
 | **Markdown Renderer**| H1, H2, Code Block, Blockquote | N/A | Ensures CMS text looks like a polished technical blog, not a raw string. |
 
 ## 8. States
@@ -97,14 +95,13 @@ Instead of standard drop shadows, we use **glows** (colored box-shadows) to repr
 * **WebGL Error:** If WebGL context is lost or unsupported, `SceneBoundary` catches it and the page falls back to the Standard View, with a small status message: `"The 3D scene could not load, so you are seeing the standard view."`
 
 ## 9. Responsive Behaviour
-* **Desktop (≥ 768px, WebGL available):** Full 3D canvas with the HUD overlay, intro card, and room panel, unless the visitor opts into Standard View.
-* **Desktop, panel open, narrow window (< `lg`):** The right-edge HUD nav icons hide so they don't collide with the panel; the top-right controls shift left of the panel instead.
+* **Desktop (≥ 768px, WebGL available):** Full 3D canvas with the HUD overlay, and intro card, unless the visitor opts into Standard View.
 * **Mobile (< 768px):** The 3D canvas is never loaded (SSR default, confirmed client-side by the media query). `StandardView` (2D) takes over, laid out as a vertical single-column stack with room-object icons beside each section heading.
-* **Any size, modal open:** The modal is fullscreen below `md`, centered at 80% width from `md`, and a right-edge slide-over at 40% width (`lg` and up), stacking above the room panel.
+* **Any size, modal open:** The modal is fullscreen below `md`, centered at 80% width from `md`, and a right-edge slide-over at 40% width (`lg` and up).
 
 ## 10. Accessibility (A11y)
 * **Contrast Ratios:** Text colors (`text-primary` #F3ECE4, `text-secondary` #A99FB5) on the dark surface/background tokens (§3) are chosen to stay readable; verify AA contrast when changing a token.
-* **Keyboard Nav & Focus Order:** The 3D canvas is `aria-hidden`; real navigation is the HUD's icon buttons (one per active room object, each `aria-pressed` while its panel is open) and the room panel's own focusable content — no screen reader or keyboard user needs to know the 3D room exists to reach any content.
-* **Focus Trapping:** The content modal (`<dialog>` + `showModal()`) traps focus natively and restores it to the trigger on close; opening the room panel moves focus to its first button.
-* **Escape Order:** On the monitor, `Escape` closes the open project, then leaves for the room. With both a modal and the room panel open, the first `Escape` closes the modal only; a second `Escape` (or the panel's close control, or a click on empty canvas) closes the panel and flies the camera back to the overview.
+* **Keyboard Nav & Focus Order:** The 3D canvas is `aria-hidden`; real navigation is the HUD's icon buttons (one per active room object, each `aria-pressed` while its object is open) and the open object's own focusable content — no screen reader or keyboard user needs to know the 3D room exists to reach any content.
+* **Focus Trapping:** The content modal (`<dialog>` + `showModal()`) traps focus natively and restores it to the trigger on close; opening an object moves focus into its screen.
+* **Escape Order:** On the monitor, `Escape` closes the open project, then leaves for the room. With a modal over an open object, the first `Escape` closes the modal only; a second `Escape` (or a click on empty canvas) closes the object and flies the camera back to the overview.
 * **Motion:** `prefers-reduced-motion` makes the camera jump straight to each pose instead of flying, and is read once at mount (`useReducedMotion`).
