@@ -3,7 +3,7 @@
 import { useEffect, useMemo } from "react";
 import { useGLTF } from "@react-three/drei";
 import { Box3, Color, type Material, type Mesh, MeshBasicMaterial, type MeshStandardMaterial, type Object3D, Vector3 } from "three";
-import { GLOW_PREFIX, ROOM_GLB, ROOM_ORDER, type RoomId, type Vec3 } from "@/lib/room";
+import { BADGE_TINT, GLOW_PREFIX, ROOM_GLB, ROOM_ORDER, type RoomId, type Vec3 } from "@/lib/room";
 
 const DRACO = "/draco/";
 const HOVER = 1.6;
@@ -12,6 +12,8 @@ const HOVER_GLOW = 1.4;
 export interface RoomModel {
   decor: Object3D;
   objects: Record<RoomId, Object3D>;
+  /** One ID badge, cloned per job (cloneBadge). */
+  badge: Object3D;
   /** Top-centre of each object in world space, where its hover label sits. */
   labels: Record<RoomId, Vec3>;
 }
@@ -30,7 +32,7 @@ function unlit(source: Material): MeshBasicMaterial {
   const std = source as MeshStandardMaterial;
   const glow = source.name.startsWith(GLOW_PREFIX);
   const color = glow ? std.emissive.clone() : new Color(1, 1, 1);
-  const m = new MeshBasicMaterial({ color, map: glow ? null : std.map, toneMapped: false });
+  const m = new MeshBasicMaterial({ name: source.name, color, map: glow ? null : std.map, toneMapped: false });
   m.userData = { glow, base: color.clone() } satisfies Swapped;
   return m;
 }
@@ -43,6 +45,21 @@ export function setLit(node: Object3D, lit: boolean) {
     const { glow, base } = m.userData as Swapped;
     m.color.copy(base).multiplyScalar(lit ? (glow ? HOVER_GLOW : HOVER) : 1);
   });
+}
+
+/** A badge of its own, so each can light up alone, with its strip and lanyard in `strip`. */
+export function cloneBadge(template: Object3D, strip: string): Object3D {
+  const badge = template.clone(true);
+  badge.traverse((o) => {
+    if (!isMesh(o)) return;
+    const m = (o.material as MeshBasicMaterial).clone();
+    const base = (o.material as MeshBasicMaterial).userData as Swapped;
+    const color = m.name === GLOW_PREFIX + BADGE_TINT.slice(1) ? new Color(strip) : base.base.clone();
+    m.color.copy(color);
+    m.userData = { glow: base.glow, base: color } satisfies Swapped;
+    o.material = m;
+  });
+  return badge;
 }
 
 export function useRoomModel(): RoomModel {
@@ -72,7 +89,9 @@ export function useRoomModel(): RoomModel {
     ) as Record<RoomId, Vec3>;
     // PhoneRig places the phone; its pivot is already PHONE_BODY.
     objects.contact.position.set(0, 0, 0);
-    return { decor: find("decor"), objects, labels, swapped };
+    const badge = find("badge");
+    badge.position.set(0, 0, 0);
+    return { decor: find("decor"), objects, badge, labels, swapped };
   }, [scene]);
 
   // The source materials and the shared atlas stay in useGLTF's cache; only the clones are ours.

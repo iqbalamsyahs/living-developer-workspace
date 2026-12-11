@@ -12,10 +12,12 @@ import { ProjectModalContent } from "@/components/modal/ProjectModalContent";
 import dynamic from "next/dynamic";
 import { SceneBoundary } from "@/components/scene/SceneBoundary";
 import { MonitorScreen } from "@/components/desktop/MonitorScreen";
+import { BadgeScreen } from "@/components/badge/BadgeScreen";
 import { PhoneScreen } from "@/components/phone/PhoneScreen";
 import { hireMeHref, resumeHref, type ContentItem, type PortfolioData } from "@/lib/portfolio";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { useWebGL } from "@/hooks/useWebGL";
+import { sortJobs } from "@/lib/badges";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { activeRoomIds, ROOM_LABELS, type RoomId } from "@/lib/room";
 import { SCENE_TIMEOUT_MS, shouldLeaveSplash, SPLASH_MIN_MS } from "@/lib/splash";
@@ -70,11 +72,18 @@ export function HomeClient({ portfolio }: HomeClientProps) {
   const [projectId, setProjectId] = useState<string | null>(null);
   const [screenMounted, setScreenMounted] = useState(false);
   const [phoneMounted, setPhoneMounted] = useState(false);
+  const [badgesMounted, setBadgesMounted] = useState(false);
+  // The ID badge to hold: the newest, unless one on the wall was clicked.
+  const [badge, setBadge] = useState(0);
+  const jobs = useMemo(() => sortJobs(portfolio.items.about?.experiences), [portfolio]);
+  if (focus === "experience" && !badgesMounted) setBadgesMounted(true);
+  if (focus !== "experience" && badge !== 0) setBadge(0);
   if (focus === "showcase" && !screenMounted) setScreenMounted(true);
   if (focus === "contact" && !phoneMounted) setPhoneMounted(true);
   // Leaving the HUD (resize, toggle) drops whatever was open so it can't resurface later.
-  if (!showHUD && (focus != null || screenMounted || phoneMounted)) {
+  if (!showHUD && (focus != null || screenMounted || phoneMounted || badgesMounted)) {
     setFocus(null);
+    setBadgesMounted(false);
     setPhoneMounted(false);
     setScreenMounted(false);
     setProjectId(null);
@@ -83,7 +92,7 @@ export function HomeClient({ portfolio }: HomeClientProps) {
   const [arrived, setArrived] = useState<RoomId | null>(null);
   const onMonitor = focus === "showcase";
   const reading = onMonitor && projectId != null;
-  const destination = `${focus}:${reading}`;
+  const destination = `${focus}:${reading}:${badge}`;
   const [prevDestination, setPrevDestination] = useState(destination);
   if (destination !== prevDestination) {
     setPrevDestination(destination);
@@ -92,6 +101,7 @@ export function HomeClient({ portfolio }: HomeClientProps) {
   const onArrive = useCallback((at: RoomId | null) => {
     setArrived(at);
     if (at !== "contact") setPhoneMounted(false);
+    if (at !== "experience") setBadgesMounted(false);
     if (at === "showcase") return;
     setScreenMounted(false);
     setProjectId(null);
@@ -99,6 +109,12 @@ export function HomeClient({ portfolio }: HomeClientProps) {
   const monitorReady = onMonitor && arrived === "showcase";
   const onPhone = focus === "contact";
   const phoneOpen = onPhone && arrived === "contact";
+  const onBadges = focus === "experience";
+  const badgeOpen = onBadges && arrived === "experience";
+  // These show themselves in the scene instead of in the side panel.
+  const inScene = onMonitor || onPhone || onBadges;
+  // Mid-flight their screens ignore clicks, so a double-click on one lands on the canvas: not meant for what is there.
+  const settling = inScene && arrived !== focus;
   // The phone stops buzzing on the desk once it has been picked up.
   const [contactOpenedOnce, setContactOpenedOnce] = useState(false);
   if (onPhone && !contactOpenedOnce) setContactOpenedOnce(true);
@@ -198,16 +214,38 @@ export function HomeClient({ portfolio }: HomeClientProps) {
                 />
               ) : null
             }
-            onSelect={setFocus}
+            badges={{
+              count: jobs.length,
+              open: badge,
+              onPick: (i) => {
+                if (!settling) setBadge(i);
+              },
+              screens: badgesMounted
+                ? jobs.map((job, i) => (
+                    <BadgeScreen
+                      key={i}
+                      job={job}
+                      index={i}
+                      count={jobs.length}
+                      name={portfolio.profile.name}
+                      photo={portfolio.profile.photo}
+                      ready={badgeOpen && badge === i}
+                      visible={onBadges && badge === i}
+                      onGo={setBadge}
+                    />
+                  ))
+                : null,
+            }}
+            onSelect={(id) => {
+              if (!settling) setFocus(id);
+            }}
             onBackgroundClick={() => {
-              // Mid-flight the screens ignore clicks, so a double-click on one lands here: not a wish to leave.
-              if ((onMonitor || onPhone) && arrived !== focus) return;
-              closePanel();
+              if (!settling) closePanel();
             }}
             onContextLost={handleSceneFailure}
             reducedMotion={reducedMotion}
             onArrive={onArrive}
-            paused={phoneOpen || (monitorReady && reading)}
+            paused={phoneOpen || badgeOpen || (monitorReady && reading)}
             contactOpenedOnce={contactOpenedOnce}
             onReady={() => setSceneReady(true)}
           />
@@ -215,7 +253,7 @@ export function HomeClient({ portfolio }: HomeClientProps) {
           <HUD
             brand={portfolio.siteConfig.brand}
             nav={nav}
-            panelOpen={focus != null && !onMonitor && !onPhone}
+            panelOpen={focus != null && !inScene}
             openId={focus}
             onToggleStandard={toggleView}
             onOpen={setFocus}
@@ -232,7 +270,7 @@ export function HomeClient({ portfolio }: HomeClientProps) {
               resumeLabel={portfolio.siteConfig.ctas.resume}
               hireMeHref={hireMeHref(portfolio.profile.contact)}
             />
-          ) : onMonitor || onPhone ? null : (
+          ) : inScene ? null : (
             <RoomPanel id={focus} portfolio={portfolio} onClose={closePanel} onOpenItem={setActiveModal} />
           )}
         </>

@@ -19,8 +19,12 @@ const ICONS: Record<RoomId, ReactNode> = {
   ),
   experience: (
     <>
-      <rect x="10" y="6" width="28" height="36" fill="#e0a458" />
-      <polygon points="14,12 34,12 24,24" fill="#4a3a33" />
+      <rect x="20" y="2" width="3" height="14" fill="#ffb86b" />
+      <rect x="25" y="2" width="3" height="14" fill="#ffb86b" />
+      <rect x="11" y="14" width="26" height="32" rx="2" fill="#4a4260" />
+      <rect x="11" y="14" width="26" height="8" fill="#ffb86b" />
+      <rect x="19" y="26" width="10" height="10" fill="#d8c9b8" />
+      <rect x="16" y="40" width="16" height="2" fill="#a99fb5" />
     </>
   ),
   about: (

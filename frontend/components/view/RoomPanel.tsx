@@ -3,8 +3,6 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { AboutModalContent } from "@/components/modal/AboutModalContent";
 import { StackModalContent } from "@/components/modal/StackModalContent";
-import { ModalHeader } from "@/components/ui/ModalHeader";
-import { ExperienceTimeline } from "@/components/ExperienceTimeline";
 import { ROOM_LABELS, type RoomId } from "@/lib/room";
 import type { PortfolioData } from "@/lib/portfolio";
 
@@ -16,7 +14,7 @@ interface RoomPanelProps {
   onOpenItem: (itemId: string) => void;
 }
 
-/** Right-hand content panel for the focused room object. The monitor shows MonitorScreen and the phone PhoneScreen instead. */
+/** Right-hand content panel for the focused room object. The monitor, the phone and the ID badges show their own screens instead. */
 export function RoomPanel({ id, portfolio, onClose, onOpenItem }: RoomPanelProps) {
   const ref = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -58,16 +56,6 @@ export function RoomPanel({ id, portfolio, onClose, onOpenItem }: RoomPanelProps
       break;
     case "stack":
       body = <StackModalContent content={items.stack} categoryLabels={siteConfig.categoryLabels} onClose={onClose} />;
-      break;
-    case "experience":
-      body = (
-        <>
-          <ModalHeader id="experience" title={ROOM_LABELS.experience} onClose={onClose} />
-          <div className="flex-1 overflow-y-auto p-8">
-            <ExperienceTimeline experiences={items.about?.experiences ?? []} />
-          </div>
-        </>
-      );
       break;
   }
 

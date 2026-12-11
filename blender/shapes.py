@@ -69,22 +69,38 @@ def sphere(name, b):
 
 # ---------- organic parts (Box.part) ----------
 
-def slab(name, b):
-    """Flat plate with rounded corners seen from above (a phone)."""
+def _rounded_rect(name, b, axes):
+    """Rounded rectangle on two Blender axes, extruded along the third."""
+    u, v, w = axes
     d = dims_bl(b["size"])
-    r = min(b["radius"], d.x / 2, d.y / 2)
+    r = min(b["radius"], d[u] / 2, d[v] / 2)
     bm = bmesh.new()
     outline = []
     for k, (sx, sy) in enumerate([(1, 1), (-1, 1), (-1, -1), (1, -1)]):
         for i in range(9):
             a = math.pi / 2 * (k + i / 8)
-            outline.append(bm.verts.new((sx * (d.x / 2 - r) + r * math.cos(a), sy * (d.y / 2 - r) + r * math.sin(a), -d.z / 2)))
+            co = Vector()
+            co[u], co[v] = sx * (d[u] / 2 - r) + r * math.cos(a), sy * (d[v] / 2 - r) + r * math.sin(a)
+            co[w] = -d[w] / 2
+            outline.append(bm.verts.new(co))
     bmesh.ops.remove_doubles(bm, verts=outline, dist=1e-6)
     base = bm.faces.new(bm.verts)
     top = bmesh.ops.extrude_face_region(bm, geom=[base])["geom"]
-    bmesh.ops.translate(bm, vec=(0, 0, d.z), verts=[g for g in top if isinstance(g, bmesh.types.BMVert)])
+    up = Vector()
+    up[w] = d[w]
+    bmesh.ops.translate(bm, vec=up, verts=[g for g in top if isinstance(g, bmesh.types.BMVert)])
     bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
     return _finish(name, bm, to_bl(b["position"]))
+
+
+def slab(name, b):
+    """Flat plate with rounded corners seen from above (a phone)."""
+    return _rounded_rect(name, b, (0, 1, 2))
+
+
+def plate(name, b):
+    """Upright plate facing +x with rounded corners (an ID card)."""
+    return _rounded_rect(name, b, (1, 2, 0))
 
 
 def _cube(cuts):
@@ -201,6 +217,7 @@ PARTS = {
     "leaf": leaf,
     "rug": rug,
     "slab": slab,
+    "plate": plate,
 }
 
 

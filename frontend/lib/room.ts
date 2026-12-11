@@ -18,7 +18,7 @@ export const ROOM_LABELS: Record<RoomId, string> = {
 export type Material = "wood" | "fabric" | "plastic" | "metal" | "glass" | "ceramic";
 export type Shape = "box" | "cylinder" | "sphere";
 /** Tag for the Blender build: these boxes get an organic builder instead of a beveled box. */
-export type Part = "mattress" | "pillow" | "blanket" | "cushion" | "curtain" | "shade" | "leaf" | "rug" | "slab";
+export type Part = "mattress" | "pillow" | "blanket" | "cushion" | "curtain" | "shade" | "leaf" | "rug" | "slab" | "plate";
 
 /** A room object in three.js space (y up); `position` is the center, `size` the bounding box. */
 export interface Box {
@@ -29,7 +29,7 @@ export interface Box {
   mat?: Material;
   shape?: Shape;
   part?: Part;
-  /** slab only: corner radius seen from above. */
+  /** slab (lying flat) and plate (facing +x) only: corner radius. */
   radius?: number;
 }
 
@@ -79,7 +79,7 @@ const KEY = 0.062;
 const keyAt = (col: number, row: number, cols = 1, color = "#2b2b31") =>
   fromSketch(1.745 + col * KEY, 0.8 + row * KEY, 1.145, cols * KEY - 0.01, 0.052, 0.018, color, PLASTIC);
 
-/** Non-clickable furniture: room shell, window, lamp, desk, keyboard, mouse, chair, rug, wall shelf, bed, plant. */
+/** Non-clickable furniture: room shell, window, lamp, desk, keyboard, mouse, chair, rug, wall shelf, poster, bed, plant. */
 export const DECOR: Box[] = [
   // Room shell
   fromSketch(0, 0, -0.2, 6, 6, 0.19, "#2a1d17"), // subfloor (shows in plank gaps)
@@ -105,6 +105,13 @@ export const DECOR: Box[] = [
   fromSketch(0, 1.6, 2.3, 0.35, 1.4, 0.04, "#a9744f", WOOD),
   ...bookRow(1.65, 2.6, 0.04, 0.26, 2.34, 0.5, 2, true),
   fromSketch(0.08, 2.75, 2.34, 0.16, 0.16, 0.14, "#4f8a5b", LEAF), // small succulent
+
+  // Poster
+  fromSketch(0, 4.0, 2.0, 0.04, 1.2, 1.4, "#1c1a22", WOOD), // frame
+  fromSketch(0.04, 4.06, 2.06, 0.005, 1.08, 1.28, "#e0a458"), // print sky
+  fromSketch(0.045, 4.5, 2.85, 0.005, 0.3, 0.3, "#fff1c9"), // sun
+  fromSketch(0.045, 4.06, 2.36, 0.005, 1.08, 0.14, "#b5544d"), // hills
+  fromSketch(0.045, 4.06, 2.06, 0.005, 1.08, 0.3, "#3d4a66"), // sea
 
   // Desk
   fromSketch(0.8, 0.2, 1.04, 2.8, 1.2, 0.08, "#a9744f", WOOD), // top
@@ -189,7 +196,24 @@ export const MONITOR_SCREEN = fromSketch(1.62, 0.44, 1.5, 1.16, 0.025, 0.62, "#1
 const CODE_LINES: [number, number][] = [[0, 0.42], [0.06, 0.6], [0.12, 0.34], [0.12, 0.52], [0.06, 0.2], [0, 0.12], [0, 0.48], [0.06, 0.38]];
 const bookshelfCenter: Vec3 = [5.2, 1.3, 0.45];
 const pc = fromSketch(3.0, 0.35, 1.12, 0.38, 0.85, 0.82, "#3a3d47", PLASTIC);
-const poster = fromSketch(0, 4.0, 2.0, 0.04, 1.2, 1.4, "#1c1a22", WOOD);
+const badgeRail = fromSketch(0, 3.12, 2.74, 0.03, 0.76, 0.07, "#a9744f", WOOD);
+
+/** The badge's strip and lanyard are modelled in this colour; the scene gives each badge its own. */
+export const BADGE_TINT = "#ffb86b";
+const plate = (radius: number): BoxOpts => ({ glow: true, part: "plate", radius });
+/** One ID badge hanging from the middle of the rail, its card first: the scene clones it per job. Unlit like the phone. */
+export const BADGE: Box[] = [
+  fromSketch(0.05, 3.39, 2.08, 0.012, 0.22, 0.34, "#4a4260", plate(0.018)), // card
+  fromSketch(0.062, 3.394, 2.084, 0.001, 0.212, 0.332, "#1a1626", plate(0.014)), // face
+  fromSketch(0.063, 3.394, 2.341, 0.001, 0.212, 0.07, BADGE_TINT, GLOW), // strip
+  fromSketch(0.063, 3.465, 2.225, 0.001, 0.07, 0.09, "#a99fb5", GLOW), // photo
+  fromSketch(0.063, 3.44, 2.18, 0.001, 0.12, 0.012, "#8a7fa0", GLOW), // name line
+  fromSketch(0.063, 3.455, 2.15, 0.001, 0.09, 0.01, "#5a4f75", GLOW), // role line
+  fromSketch(0.05, 3.485, 2.415, 0.014, 0.03, 0.03, "#8d8f96", GLOW), // clip
+  fromSketch(0.033, 3.478, 2.44, 0.008, 0.014, 0.38, BADGE_TINT, GLOW), // lanyard, front
+  fromSketch(0.033, 3.508, 2.44, 0.008, 0.014, 0.38, BADGE_TINT, GLOW), // lanyard, front
+  fromSketch(0.002, 3.478, 2.812, 0.039, 0.044, 0.006, BADGE_TINT, GLOW), // lanyard, over the rail
+];
 // The whole phone is unlit (glow): it is held up to the camera, where baked lamp light would tint it.
 const slab = (radius: number): BoxOpts => ({ glow: true, part: "slab", radius });
 export const PHONE_BODY = fromSketch(1.26, 1.0, 1.12, 0.16, 0.325, 0.013, "#2b2b31", slab(0.022));
@@ -241,14 +265,8 @@ export const OBJECTS: { showcase: { boxes: Box[] } } & Record<Exclude<RoomId, "s
     camera: cameraFor(pc.position, [2.2, 1, 2.6]),
   },
   experience: {
-    boxes: [
-      poster, // frame
-      fromSketch(0.04, 4.06, 2.06, 0.005, 1.08, 1.28, "#e0a458"), // print sky
-      fromSketch(0.045, 4.5, 2.85, 0.005, 0.3, 0.3, "#fff1c9"), // sun
-      fromSketch(0.045, 4.06, 2.36, 0.005, 1.08, 0.14, "#b5544d"), // hills
-      fromSketch(0.045, 4.06, 2.06, 0.005, 1.08, 0.3, "#3d4a66"), // sea
-    ],
-    camera: cameraFor(poster.position, [3.0, 0.5, 2.0]),
+    boxes: [badgeRail],
+    camera: cameraFor([0, 2.3, 2.45], [3.7, 0.2, 0.7]),
   },
   contact: {
     boxes: [

@@ -6,7 +6,7 @@ import { roomSpec } from "./export-room.ts";
 
 test("roomSpec has decor plus every RoomId, anchors match room.ts", () => {
   const s = roomSpec();
-  assert.deepEqual(Object.keys(s.groups).sort(), [...ROOM_ORDER, "decor"].sort());
+  assert.deepEqual(Object.keys(s.groups).sort(), [...ROOM_ORDER, "badge", "decor"].sort());
   assert.equal(s.groups.decor, DECOR);
   assert.deepEqual(s.anchors.phoneBody, PHONE_BODY);
   assert.deepEqual(s.anchors.phoneScreen, PHONE_SCREEN);

@@ -77,11 +77,12 @@ def clear_scene():
 def build(spec):
     anchors = spec["anchors"]
     named = {"monitor_screen": anchors["monitorScreen"], "phone_screen": anchors["phoneScreen"]}
+    pivots = {"contact": anchors["phoneBody"], "badge": anchors["badge"]}
     for group, boxes in spec["groups"].items():
         root = bpy.data.objects.new(group, None)
         bpy.context.scene.collection.objects.link(root)
-        if group == "contact":
-            root.location = shapes.to_bl(anchors["phoneBody"]["position"])
+        if group in pivots:
+            root.location = shapes.to_bl(pivots[group]["position"])
         for i, b in enumerate(boxes):
             name = next((n for n, a in named.items() if same_box(a, b)), f"{group}_{i}")
             obj = shapes.build(name, b)
@@ -98,7 +99,7 @@ def build(spec):
             obj.parent = decor
 
 
-BAKE_SIZE = 2048
+BAKE_SIZE = 4096
 BAKE_MARGIN = 16
 SCREENS = {"monitor_screen", "phone_screen"}
 
@@ -196,7 +197,7 @@ def unwrap(obj):
     bpy.ops.mesh.select_all(action="SELECT")
     # Smart project packs at one texel density by itself. Headless, a separate pack_islands shrinks the
     # layout to ~7% of the atlas, and a large island_margin (applied per island, thousands of them) does too.
-    bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=0.004, scale_to_bounds=True)
+    bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=0.001, margin_method="FRACTION", scale_to_bounds=True)
     bpy.ops.object.mode_set(mode="OBJECT")
 
 
@@ -263,7 +264,7 @@ def bake(objs):
     scene.render.engine = "CYCLES"
     if "--cpu" not in ARGS:
         use_gpu()
-    scene.cycles.samples = int(ARGS[ARGS.index("--samples") + 1]) if "--samples" in ARGS else 256
+    scene.cycles.samples = int(ARGS[ARGS.index("--samples") + 1]) if "--samples" in ARGS else 128
     image = bpy.data.images.new("room_bake_raw", BAKE_SIZE, BAKE_SIZE)
     for m in {m for o in objs for m in o.data.materials}:
         node = m.node_tree.nodes.new("ShaderNodeTexImage")
@@ -273,7 +274,7 @@ def bake(objs):
     for o in bpy.context.scene.objects:
         o.select_set(o in objs)
     view.objects.active = objs[0]
-    bpy.ops.object.bake(type="COMBINED", margin=BAKE_MARGIN, use_clear=False)  # baked per object: clearing would wipe the previous ones
+    bpy.ops.object.bake(type="COMBINED", margin=BAKE_MARGIN, margin_type="EXTEND", use_clear=False)  # baked per object: clearing would wipe the previous ones
     os.makedirs(OUT_DIR, exist_ok=True)
     image.filepath_raw = os.path.join(OUT_DIR, "bake_raw.png")
     image.file_format = "PNG"
@@ -383,16 +384,16 @@ def main():
     build(spec)
     lights()
     baked = merge_groups()
-    # The phone gets picked up: baked in, its shadow and bounce would stay behind on the desk.
-    phone = list(bpy.data.objects["contact"].children)
-    for o in phone:
+    # These get picked up: baked in, their shadow and bounce would stay behind.
+    lifted = [o for name in ("contact", "badge") for o in bpy.data.objects[name].children]
+    for o in lifted:
         o.hide_render = True
     if "--no-bake" not in ARGS:
         room, names = combine(baked)
         unwrap(room)
         bake([room])
         split(room, names)
-    for o in phone:
+    for o in lifted:
         o.hide_render = False
     if "--preview" in ARGS:
         preview()

@@ -4,8 +4,10 @@ import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, use
 import { Canvas, useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import { Html, OrbitControls } from "@react-three/drei";
 import { type Group, Matrix4, type Object3D, Quaternion, Vector3 } from "three";
+import { BADGE_ASPECT, BADGE_STRIPS, badgeOffset } from "@/lib/badges";
 import { monitorFills, screenSize } from "@/lib/desktop";
 import {
+  BADGE,
   CAMERA_FOV,
   clampTarget,
   DETAIL_FLIGHT_S,
@@ -26,9 +28,19 @@ import {
   type RoomId,
   type Vec3,
 } from "@/lib/room";
-import { setLit, useRoomModel } from "./useRoomModel";
-import { heldPosition } from "@/lib/held";
+import { cloneBadge, setLit, useRoomModel } from "./useRoomModel";
+import { heldPosition, heldSize } from "@/lib/held";
 import { BUZZ_EVERY_MS, BUZZ_FOR_MS, PHONE_ASPECT, phoneSize, shouldBuzz } from "@/lib/phone";
+
+interface BadgesState {
+  count: number;
+  /** The badge lifted while the experience is open. */
+  open: number;
+  /** What each badge shows; null leaves them plain. */
+  screens: ReactNode[] | null;
+  /** A badge was clicked; the room object's own onSelect follows. */
+  onPick: (i: number) => void;
+}
 
 interface DesktopSceneProps {
   active: RoomId[];
@@ -40,6 +52,7 @@ interface DesktopSceneProps {
   screen: ReactNode;
   /** What the phone shows; null leaves its idle picture. */
   phoneScreen: ReactNode;
+  badges: BadgesState;
   onSelect: (id: RoomId) => void;
   onBackgroundClick: () => void;
   /** Called when the WebGL context is lost so the page can fall back to Standard View. */
@@ -273,6 +286,55 @@ function PhoneRig({ node, lit, focus, reducedMotion, buzz, onArrive, screen, por
   );
 }
 
+interface BadgesProps extends BadgesState {
+  template: Object3D;
+  focus: RoomId | null;
+  reducedMotion: boolean;
+  onArrive: (held: boolean) => void;
+  portal: RefObject<HTMLDivElement | null>;
+}
+
+const BADGE_CARD = BADGE[0];
+/** Height of the badge's printed face over its pivot, the centre of its card; clears the strip and photo. */
+const BADGE_FACE_X = 0.009;
+
+/** One ID badge: hangs from the rail, lifted while it is the open one. */
+function BadgeRig({ index, lit, template, count, open, screens, focus, reducedMotion, onPick, onArrive, portal }: BadgesProps & { index: number; lit: boolean }) {
+  const node = useMemo(() => cloneBadge(template, BADGE_STRIPS[index % BADGE_STRIPS.length]), [template, index]);
+  const { width, height } = useThree((s) => s.size);
+  const size = heldSize(width, height, BADGE_ASPECT);
+  const held = focus === "experience" && open === index;
+  const rest = useMemo(() => {
+    const [x, y, z] = BADGE_CARD.position;
+    // Seen from inside the room the rail runs right towards −z.
+    return { position: new Vector3(x, y, z - badgeOffset(index, count)), quaternion: new Quaternion() };
+  }, [index, count]);
+  const heldAt = useMemo(() => {
+    const [, h, w] = BADGE_CARD.size;
+    return heldTransform(OBJECTS.experience.camera, [w, h], BADGE_FACE_X, "x", heldSize(width, height, BADGE_ASPECT).fill, width / height);
+  }, [width, height]);
+  const { outer, flying } = useHeldFlight({ rest, heldAt, held, reducedMotion, onArrive });
+  useEffect(() => setLit(node, lit && !held), [node, lit, held]);
+
+  return (
+    <group ref={outer} position={rest.position} onClick={() => onPick(index)}>
+      <primitive object={node} />
+      {screens && (
+        <ScreenHtml
+          portal={portal}
+          position={[BADGE_FACE_X, 0, 0]}
+          rotation={[0, Math.PI / 2, 0]}
+          worldWidth={(BADGE_CARD.size[1] * size.width) / size.height}
+          layoutWidth={size.width}
+          isFlat={() => held && !flying.current}
+        >
+          {screens[index]}
+        </ScreenHtml>
+      )}
+    </group>
+  );
+}
+
 function RoomObject({
   id,
   node,
@@ -282,6 +344,7 @@ function RoomObject({
   showLabel,
   onSelect,
   phone,
+  badges,
 }: {
   id: RoomId;
   node: Object3D;
@@ -290,6 +353,8 @@ function RoomObject({
   clickable: boolean;
   /** Only for "contact": lets the phone lift off the desk. */
   phone?: PhoneProps;
+  /** Only for "experience": the badges on the rail. */
+  badges?: BadgesProps;
   /** False while a panel is open: the camera is framed on an object and the label would sit over it. */
   showLabel: boolean;
   onSelect: (id: RoomId) => void;
@@ -346,6 +411,7 @@ function RoomObject({
   return (
     <group {...handlers}>
       {phone ? <PhoneRig node={node} lit={lit} {...phone} /> : <primitive object={node} />}
+      {badges && Array.from({ length: badges.count }, (_, i) => <BadgeRig key={i} index={i} lit={lit} {...badges} />)}
       {lit && showLabel && (
         <Html position={labelAt} center pointerEvents="none" zIndexRange={[5, 0]}>
           <span className="pointer-events-none whitespace-nowrap rounded-sm border border-line bg-surface/90 px-2 py-1 font-mono text-xs text-text-primary">
@@ -459,8 +525,9 @@ function Room({
   focus,
   onSelect,
   phone,
+  badges,
   onReady,
-}: Pick<DesktopSceneProps, "active" | "labels" | "focus" | "onSelect" | "onReady"> & { phone: PhoneProps }) {
+}: Pick<DesktopSceneProps, "active" | "labels" | "focus" | "onSelect" | "onReady"> & { phone: PhoneProps; badges: Omit<BadgesProps, "template"> }) {
   const model = useRoomModel();
   const onReadyRef = useRef(onReady);
   useEffect(() => {
@@ -482,6 +549,7 @@ function Room({
           showLabel={focus === null}
           onSelect={onSelect}
           phone={id === "contact" ? phone : undefined}
+          badges={id === "experience" ? { ...badges, template: model.badge } : undefined}
         />
       ))}
     </>
@@ -499,6 +567,7 @@ export function DesktopScene({
   detail,
   screen,
   phoneScreen,
+  badges,
   onSelect,
   onBackgroundClick,
   onContextLost,
@@ -508,27 +577,30 @@ export function DesktopScene({
   contactOpenedOnce = false,
   onReady,
 }: DesktopSceneProps) {
-  // The phone screen may only turn on once both the camera and the lifted phone have arrived.
+  // A lifted object's screen may only turn on once both it and the camera have arrived.
   const cameraAt = useRef<RoomId | null | undefined>(undefined);
-  const phoneHeld = useRef(false);
+  const landed = useRef(false);
   // Layout effect: under reduced motion both arrive on the very next frame, which a passive effect could run after.
   useLayoutEffect(() => {
     cameraAt.current = undefined;
-    phoneHeld.current = false;
   }, [focus]);
+  useLayoutEffect(() => {
+    landed.current = false;
+  }, [focus, badges.open]);
   const onCameraArrive = useCallback(
     (f: RoomId | null) => {
       cameraAt.current = f;
-      if (f !== "contact" || phoneHeld.current) onArrive?.(f);
+      if ((f !== "contact" && f !== "experience") || landed.current) onArrive?.(f);
     },
     [onArrive],
   );
-  const onPhoneArrive = useCallback(
+  const onLanded = useCallback(
     (held: boolean) => {
-      phoneHeld.current = held;
-      if (held && cameraAt.current === "contact") onArrive?.("contact");
+      if (!held) return;
+      landed.current = true;
+      if (focus && cameraAt.current === focus) onArrive?.(focus);
     },
-    [onArrive],
+    [focus, onArrive],
   );
 
   const portal = useRef<HTMLDivElement>(null);
@@ -570,10 +642,11 @@ export function DesktopScene({
                 focus,
                 reducedMotion,
                 buzz: shouldBuzz({ focus, contactActive: active.includes("contact"), reducedMotion, openedOnce: contactOpenedOnce }),
-                onArrive: onPhoneArrive,
+                onArrive: onLanded,
                 screen: phoneScreen,
                 portal,
               }}
+              badges={{ ...badges, focus, reducedMotion, onArrive: onLanded, portal }}
               onReady={onReady}
             />
           </Suspense>
