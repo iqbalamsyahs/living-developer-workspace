@@ -3,23 +3,22 @@ import assert from "node:assert/strict";
 import {
   GREETING_FALLBACK,
   greeting,
-  heldPhonePosition,
   isUnlockSwipe,
   MAILTO_MAX,
   mailtoFits,
   mailtoHref,
   PHONE_ASPECT,
-  PHONE_FILL,
   phoneApps,
   phoneSize,
   shouldBuzz,
   socialName,
 } from "./phone.ts";
+import { HELD_FILL, heldPosition } from "./held.ts";
 
-test("heldPhonePosition sits d along the view direction from the camera", () => {
-  assert.deepEqual(heldPhonePosition({ position: [0, 0, 10], target: [0, 0, 0] }, 2), [0, 0, 8]);
+test("heldPosition sits d along the view direction from the camera", () => {
+  assert.deepEqual(heldPosition({ position: [0, 0, 10], target: [0, 0, 0] }, 2), [0, 0, 8]);
   const pose = { position: [4, 3, 5] as [number, number, number], target: [1, 1, 1] as [number, number, number] };
-  const p = heldPhonePosition(pose, 1.5);
+  const p = heldPosition(pose, 1.5);
   assert.ok(Math.abs(Math.hypot(p[0] - 4, p[1] - 3, p[2] - 5) - 1.5) < 1e-9);
 });
 
@@ -87,7 +86,7 @@ for (const [vw, vh] of [[768, 1400], [800, 700], [1366, 625], [1366, 768], [1440
   test(`held screen is pixel-aligned at about 80% at ${vw}x${vh}`, () => {
     const { width, height, fill } = phoneSize(vw, vh);
     const base = Math.min(vh, vw / PHONE_ASPECT);
-    assert.ok(Math.abs(fill - PHONE_FILL) < 0.003);
+    assert.ok(Math.abs(fill - HELD_FILL) < 0.003);
     assert.ok(Math.abs(fill * base - height) < 1e-9);
     assert.ok(Number.isInteger((vw - width) / 2) && Number.isInteger((vh - height) / 2));
     assert.ok(Math.abs(width - height * PHONE_ASPECT) <= 1);

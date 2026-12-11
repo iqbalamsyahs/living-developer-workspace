@@ -26,7 +26,8 @@ import {
   type Vec3,
 } from "@/lib/room";
 import { setLit, useRoomModel } from "./useRoomModel";
-import { BUZZ_EVERY_MS, BUZZ_FOR_MS, heldPhonePosition, PHONE_ASPECT, phoneSize, shouldBuzz } from "@/lib/phone";
+import { heldPosition } from "@/lib/held";
+import { BUZZ_EVERY_MS, BUZZ_FOR_MS, PHONE_ASPECT, phoneSize, shouldBuzz } from "@/lib/phone";
 
 interface DesktopSceneProps {
   active: RoomId[];
@@ -141,7 +142,7 @@ function heldPhone(vw: number, vh: number) {
   const h = PHONE_SCREEN.size[2];
   const d = fitDistance(PHONE_ASPECT * h, h, CAMERA_FOV, vw / vh, phoneSize(vw, vh).fill);
   const pose = OBJECTS.contact.camera;
-  const position = new Vector3(...heldPhonePosition(pose, d + PHONE_GLASS_Y));
+  const position = new Vector3(...heldPosition(pose, d + PHONE_GLASS_Y));
   // Phone local +y (screen normal) → toward the camera; local −z (top edge) → camera up.
   const toCam = new Vector3(...pose.position).sub(position).normalize();
   const up = new Vector3(0, 1, 0).addScaledVector(toCam, -toCam.y).normalize();

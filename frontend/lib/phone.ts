@@ -1,9 +1,7 @@
-import { snap, type Size } from "./desktop.ts";
+import { heldSize } from "./held.ts";
 import type { Contact } from "./portfolio";
-import type { CameraPose, RoomId, Vec3 } from "./room";
+import type { RoomId } from "./room";
 
-/** Share of the viewport height the held phone's screen fills. */
-export const PHONE_FILL = 0.8;
 /** Screen width / height with the phone held upright (PHONE_SCREEN in lib/room.ts is 0.148 × 0.313). */
 export const PHONE_ASPECT = 0.148 / 0.313;
 
@@ -13,23 +11,8 @@ export const GREETING_FALLBACK = "Hi! Got a project in mind? Let's talk.";
 export const BUZZ_EVERY_MS = 25000;
 export const BUZZ_FOR_MS = 600;
 
-/**
- * Size (px) of the held phone's screen, snapped to whole pixels so its text stays sharp, and the share of the limiting
- * viewport axis (`fill`) that makes the camera show it at exactly that size.
- */
-export function phoneSize(vw: number, vh: number): Size & { fill: number } {
-  const base = Math.min(vh, vw / PHONE_ASPECT);
-  const height = snap(PHONE_FILL * base, vh);
-  return { width: snap(height * PHONE_ASPECT, vw), height, fill: height / base };
-}
-
-/** Point `d` in front of the camera along its view direction. */
-export function heldPhonePosition(pose: CameraPose, d: number): Vec3 {
-  const [px, py, pz] = pose.position;
-  const dir = [pose.target[0] - px, pose.target[1] - py, pose.target[2] - pz];
-  const len = Math.hypot(dir[0], dir[1], dir[2]);
-  return [px + (dir[0] / len) * d, py + (dir[1] / len) * d, pz + (dir[2] / len) * d];
-}
+/** Size (px) of the held phone's screen. */
+export const phoneSize = (vw: number, vh: number) => heldSize(vw, vh, PHONE_ASPECT);
 
 export type PhoneApp = { kind: "messages" } | { kind: "mail" } | { kind: "social"; platform: string; url: string };
 
