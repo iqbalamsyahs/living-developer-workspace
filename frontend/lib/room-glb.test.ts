@@ -45,9 +45,9 @@ function assertBoxClose(got: { min: Vec3; max: Vec3 }, want: Box, eps: number) {
 
 test("room.glb is within the 3 MB budget", () => assert.ok(buf.byteLength <= 3 * 1024 * 1024, `${buf.byteLength} bytes`));
 
-test("root nodes are decor, the badge template, the book, the PC's loose pieces and every RoomId", () => {
+test("root nodes are decor, the lamp, the badge template, the book, the PC's loose pieces and every RoomId", () => {
   const roots = json.scenes[0].nodes.map((i) => json.nodes[i].name).sort();
-  assert.deepEqual(roots, [...ROOM_ORDER, "badge", "book_left", "book_right", "decor", "pc_door", ...PC_SLOTS.map((s) => `pc_${s.part}`)].sort());
+  assert.deepEqual(roots, [...ROOM_ORDER, "badge", "book_left", "book_right", "decor", "lamp", "pc_door", ...PC_SLOTS.map((s) => `pc_${s.part}`)].sort());
 });
 
 test("contact pivot sits on PHONE_BODY", () => assertClose(json.nodes[indexOf("contact")].translation ?? [0, 0, 0], PHONE_BODY.position, 1e-4, "contact"));

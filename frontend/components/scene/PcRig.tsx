@@ -20,11 +20,14 @@ export interface PcRigProps {
   /** The component pointed at. */
   hot: PcPart | null;
   reducedMotion: boolean;
+  /** The desk lamp is on: which bake of the desk shows. */
+  lampOn: boolean;
 }
 
 /** The desk with the turned PC's shadow, faded in over the one in the room's bake as the PC turns. */
-function PcGround({ mesh }: { mesh: RefObject<Mesh | null> }) {
-  const map = useTexture(PC_GROUND.map);
+function PcGround({ mesh, lampOn }: { mesh: RefObject<Mesh | null>; lampOn: boolean }) {
+  const [on, off] = useTexture([PC_GROUND.map, PC_GROUND.mapOff]);
+  const map = lampOn ? on : off;
   const { x0, x1, y, z0, z1 } = PC_GROUND;
   return (
     <mesh ref={mesh} visible={false} position={[(x0 + x1) / 2, y, (z0 + z1) / 2]} rotation={[-Math.PI / 2, 0, 0]} raycast={() => null}>
@@ -33,10 +36,10 @@ function PcGround({ mesh }: { mesh: RefObject<Mesh | null> }) {
     </mesh>
   );
 }
-useTexture.preload(PC_GROUND.map);
+useTexture.preload([PC_GROUND.map, PC_GROUND.mapOff]);
 
 /** The PC. Opening, it turns to the camera and its glass swings aside; the picked component slides out and lights up. */
-export function PcRig({ casing, model, lit, open, picked, hot, reducedMotion }: PcRigProps & { casing: Object3D; model: RoomModel["pc"]; lit: boolean }) {
+export function PcRig({ casing, model, lit, open, picked, hot, reducedMotion, lampOn }: PcRigProps & { casing: Object3D; model: RoomModel["pc"]; lit: boolean }) {
   const invalidate = useThree((s) => s.invalidate);
   const body = useRef<Group>(null);
   const door = useRef<Group>(null);
@@ -88,7 +91,7 @@ export function PcRig({ casing, model, lit, open, picked, hot, reducedMotion }: 
   return (
     <>
       <Suspense fallback={null}>
-        <PcGround mesh={ground} />
+        <PcGround mesh={ground} lampOn={lampOn} />
       </Suspense>
       <group ref={body} position={PC_CENTER}>
         <group position={FROM_CENTER}>

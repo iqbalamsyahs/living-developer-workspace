@@ -1,4 +1,4 @@
-"""Builds frontend/public/models/room.glb from blender/room.json.
+"""Builds frontend/public/models/room.glb, and room-lamp-off.webp (its atlas baked with the lamp off), from blender/room.json.
 
 Run: blender -b -P blender/build_room.py -- [--no-bake] [--preview] [--samples N] [--cpu]
 """
@@ -272,31 +272,67 @@ def denoise(image, size=BAKE_SIZE, name="bake.png"):
     return clean
 
 
-def bake(objs):
+# As LAMP_SHADE and ROOM_LAMP_OFF in frontend/lib/room.ts.
+LAMP_SHADE = "ffcf7a"
+OUT_LAMP_OFF = os.path.join(os.path.dirname(OUT_GLB), "room-lamp-off.webp")
+
+
+LAMP_ENERGY = 200
+
+
+def set_lamp(on):
+    """Switches the desk lamp: the bulb, and the glow of its shade (which the GLB keeps as its unlit colour)."""
+    bpy.data.objects["lamp_bulb"].data.energy = LAMP_ENERGY if on else 0
+    shade = bpy.data.materials[GLOW_PREFIX + LAMP_SHADE]
+    shade.node_tree.nodes["Principled BSDF"].inputs["Emission Strength"].default_value = 1.0 if on else 0
+
+
+def save_webp(image, path):
+    image.size[0]  # a loaded image reads its file lazily: from the new path, once that is set
+    image.filepath_raw = path
+    image.file_format = "WEBP"
+    image.save(quality=85)
+    print(f"wrote {path} ({os.path.getsize(path)} bytes)")
+
+
+def bake_pass(objs, name, size, samples, **bake_args):
+    """Bakes `objs` into one new image through their active image node, and returns it denoised."""
     scene = bpy.context.scene
     scene.render.engine = "CYCLES"
     if "--cpu" not in ARGS:
         use_gpu()
-    scene.cycles.samples = int(ARGS[ARGS.index("--samples") + 1]) if "--samples" in ARGS else 128
-    image = bpy.data.images.new("room_bake_raw", BAKE_SIZE, BAKE_SIZE)
+    scene.cycles.samples = samples
+    image = bpy.data.images.new(f"{name}_raw", size, size)
     for m in {m for o in objs for m in o.data.materials}:
-        node = m.node_tree.nodes.new("ShaderNodeTexImage")
+        node = m.node_tree.nodes.active
+        if not (node and node.bl_idname == "ShaderNodeTexImage"):
+            node = m.node_tree.nodes.new("ShaderNodeTexImage")
+            m.node_tree.nodes.active = node
         node.image = image
-        m.node_tree.nodes.active = node
     view = bpy.context.view_layer
-    for o in bpy.context.scene.objects:
+    for o in scene.objects:
         o.select_set(o in objs)
     view.objects.active = objs[0]
-    bpy.ops.object.bake(type="COMBINED", margin=BAKE_MARGIN, margin_type="EXTEND", use_clear=False)  # baked per object: clearing would wipe the previous ones
+    bpy.ops.object.bake(type="COMBINED", **bake_args)
     os.makedirs(OUT_DIR, exist_ok=True)
-    image.filepath_raw = os.path.join(OUT_DIR, "bake_raw.png")
+    image.filepath_raw = os.path.join(OUT_DIR, f"{name}_raw.png")
     image.file_format = "PNG"
     image.save()
     px = np.empty(len(image.pixels), dtype=np.float32)
     image.pixels.foreach_get(px)
     rgb_px = px.reshape(-1, 4)[:, :3]
-    print(f"bake raw: max={rgb_px.max():.3f} mean={rgb_px.mean():.4f} lit={(rgb_px.max(axis=1) > 0.001).mean():.3f}")
-    clean = denoise(image)
+    print(f"{name} raw: max={rgb_px.max():.3f} mean={rgb_px.mean():.4f} lit={(rgb_px.max(axis=1) > 0.001).mean():.3f}")
+    return denoise(image, size, f"{name}.png")
+
+
+def bake(objs):
+    samples = int(ARGS[ARGS.index("--samples") + 1]) if "--samples" in ARGS else 128
+    # Baked per object: clearing would wipe the previous ones.
+    args = {"margin": BAKE_MARGIN, "margin_type": "EXTEND", "use_clear": False}
+    clean = bake_pass(objs, "bake", BAKE_SIZE, samples, **args)
+    set_lamp(False)
+    save_webp(bake_pass(objs, "bake_lamp_off", BAKE_SIZE, samples, **args), OUT_LAMP_OFF)
+    set_lamp(True)
     mat = bpy.data.materials.new("room_bake")
     mat.use_nodes = True
     nodes = mat.node_tree.nodes
@@ -312,7 +348,7 @@ def bake(objs):
         o.data.materials.append(mat)
     for l in [o for o in bpy.data.objects if o.type == "LIGHT"]:
         bpy.data.objects.remove(l)
-    scene.world.node_tree.nodes["Background"].inputs["Strength"].default_value = 0
+    bpy.context.scene.world.node_tree.nodes["Background"].inputs["Strength"].default_value = 0
 
 
 def export():
@@ -351,7 +387,7 @@ def look_at(obj, target):
 
 def lights():
     """Warm lamp is the key; cool moonlight from the window; very dark purple world."""
-    lamp = light("lamp", "POINT", [1.07, 1.6, 0.57], "#ffb86b", 200, shadow_soft_size=0.06)
+    lamp = light("lamp_bulb", "POINT", [1.07, 1.6, 0.57], "#ffb86b", LAMP_ENERGY, shadow_soft_size=0.06)
     moon = light("moon", "SUN", [2.2, 6, -4], "#8fa3d9", 1.5, angle=0.2)
     look_at(moon, [3, 0, 3])
     fill = light("monitor_fill", "AREA", [2.2, 1.7, 1.0], "#6f8fd6", 8, size=1.0)
@@ -397,7 +433,8 @@ PC_GROUND_SIZE = 1024
 
 
 def bake_pc_ground(spec):
-    """Bakes the desk around the PC as it looks with the PC turned (open), to frontend/public/models/pc-ground.webp:
+    """Bakes the desk around the PC as it looks with the PC turned (open), to frontend/public/models/pc-ground.webp
+    (and pc-ground-lamp-off.webp):
     room.glb has the PC's shadow only where it stands closed. Run with `-- --pc-ground` after changing the PC or the desk."""
     pivot = Matrix.Translation(shapes.to_bl(PC_CENTER))
     spin = pivot @ Matrix.Rotation(PC_YAW, 4, "Z") @ pivot.inverted()
@@ -412,27 +449,10 @@ def bake_pc_ground(spec):
     bpy.context.scene.collection.objects.link(ground)
     m = material({"color": "#a9744f", "mat": "wood"}).copy()
     me.materials.append(m)
-    image = bpy.data.images.new("pc_ground_raw", PC_GROUND_SIZE, PC_GROUND_SIZE)
-    node = m.node_tree.nodes.new("ShaderNodeTexImage")
-    node.image = image
-    m.node_tree.nodes.active = node
-    scene = bpy.context.scene
-    scene.render.engine = "CYCLES"
-    if "--cpu" not in ARGS:
-        use_gpu()
-    scene.cycles.samples = 256
-    for o in scene.objects:
-        o.select_set(o == ground)
-    bpy.context.view_layer.objects.active = ground
-    bpy.ops.object.bake(type="COMBINED", margin=0)
-    os.makedirs(OUT_DIR, exist_ok=True)
-    image.filepath_raw = os.path.join(OUT_DIR, "pc-ground_raw.png")
-    image.file_format = "PNG"
-    image.save()
-    clean = denoise(image, PC_GROUND_SIZE, "pc-ground.png")
-    clean.filepath_raw = os.path.join(os.path.dirname(OUT_GLB), "pc-ground.webp")
-    clean.file_format = "WEBP"
-    clean.save(quality=85)
+    out = os.path.dirname(OUT_GLB)
+    save_webp(bake_pass([ground], "pc-ground", PC_GROUND_SIZE, 256, margin=0), os.path.join(out, "pc-ground.webp"))
+    set_lamp(False)
+    save_webp(bake_pass([ground], "pc-ground-lamp-off", PC_GROUND_SIZE, 256, margin=0), os.path.join(out, "pc-ground-lamp-off.webp"))
 
 
 def main():

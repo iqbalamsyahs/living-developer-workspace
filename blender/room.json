@@ -754,52 +754,6 @@
    },
    {
     "position": [
-     1.07,
-     1.135,
-     0.57
-    ],
-    "size": [
-     0.2,
-     0.03,
-     0.2
-    ],
-    "color": "#2c2540",
-    "mat": "metal",
-    "shape": "cylinder"
-   },
-   {
-    "position": [
-     1.07,
-     1.3599999999999999,
-     0.57
-    ],
-    "size": [
-     0.025,
-     0.42,
-     0.025
-    ],
-    "color": "#2c2540",
-    "mat": "metal",
-    "shape": "cylinder"
-   },
-   {
-    "position": [
-     1.07,
-     1.6300000000000001,
-     0.5700000000000001
-    ],
-    "size": [
-     0.28,
-     0.16,
-     0.28
-    ],
-    "color": "#ffcf7a",
-    "glow": true,
-    "shape": "cylinder",
-    "part": "shade"
-   },
-   {
-    "position": [
      1.4649999999999999,
      1.175,
      0.745
@@ -2078,6 +2032,54 @@
     "mat": "fabric",
     "shape": "sphere",
     "part": "leaf"
+   }
+  ],
+  "lamp": [
+   {
+    "position": [
+     1.07,
+     1.135,
+     0.57
+    ],
+    "size": [
+     0.2,
+     0.03,
+     0.2
+    ],
+    "color": "#2c2540",
+    "mat": "metal",
+    "shape": "cylinder"
+   },
+   {
+    "position": [
+     1.07,
+     1.3599999999999999,
+     0.57
+    ],
+    "size": [
+     0.025,
+     0.42,
+     0.025
+    ],
+    "color": "#2c2540",
+    "mat": "metal",
+    "shape": "cylinder"
+   },
+   {
+    "position": [
+     1.07,
+     1.6300000000000001,
+     0.5700000000000001
+    ],
+    "size": [
+     0.28,
+     0.16,
+     0.28
+    ],
+    "color": "#ffcf7a",
+    "glow": true,
+    "shape": "cylinder",
+    "part": "shade"
    }
   ],
   "about": [

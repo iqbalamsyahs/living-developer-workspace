@@ -3,7 +3,7 @@
 import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ElementRef, type ReactNode, type RefObject } from "react";
 import { Canvas, useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import { Html, OrbitControls } from "@react-three/drei";
-import { CanvasTexture, Color, type Group, type MeshBasicMaterial, type Object3D, Quaternion, Vector3 } from "three";
+import { CanvasTexture, Color, type Group, type MeshBasicMaterial, type Object3D, Quaternion, SRGBColorSpace, type Texture, TextureLoader, Vector3 } from "three";
 import { BADGE_ASPECT, BADGE_STRIPS, badgeOffset } from "@/lib/badges";
 import { monitorFills, screenSize } from "@/lib/desktop";
 import {
@@ -22,6 +22,7 @@ import {
   pcPose,
   PHONE_BODY,
   PHONE_SCREEN,
+  ROOM_LAMP_OFF,
   ROOM_ORDER,
   screenFacingPose,
   stepFlight,
@@ -32,7 +33,7 @@ import {
 import { pcSize, type PcPart } from "@/lib/pc";
 import { BookRig, type BookRigProps } from "./BookRig";
 import { PcRig, type PcRigProps } from "./PcRig";
-import { cloneBadge, HOVER, setLit, setTint, useRoomModel, type RoomModel } from "./useRoomModel";
+import { cloneBadge, HOVER, setLamp, setLit, setTint, useRoomModel, type RoomModel } from "./useRoomModel";
 import { heldSize } from "@/lib/held";
 import { heldTransform, ScreenHtml, type ScreenHtmlProps, type Transform } from "./held";
 import { BUZZ_EVERY_MS, BUZZ_FOR_MS, PHONE_ASPECT, phoneSize, shouldBuzz } from "@/lib/phone";
@@ -86,6 +87,9 @@ interface DesktopSceneProps {
   contactOpenedOnce?: boolean;
   /** Called once the room model has loaded and is on screen. */
   onReady?: () => void;
+  lampOn: boolean;
+  /** The lamp was clicked. */
+  onToggleLamp: () => void;
 }
 
 type ControlsImpl = ElementRef<typeof OrbitControls>;
@@ -558,6 +562,101 @@ function keepInRoom(e?: { target: ControlsImpl }) {
   t.set(x, y, z);
 }
 
+/** Drop the pointer cursor after an over/out pair settles (see interactiveHovered). */
+function releaseCursor() {
+  requestAnimationFrame(() => {
+    if (!interactiveHovered) document.body.style.cursor = "";
+  });
+}
+
+interface LampProps {
+  model: RoomModel;
+  /** The room baked with the lamp off, or null while it is on. */
+  off: Texture | null;
+  clickable: boolean;
+  onToggle: () => void;
+}
+
+/** The desk lamp: clicked, it switches. No camera flight. */
+function Lamp({ model, off, clickable, onToggle }: LampProps) {
+  const { node, labelAt } = model.lamp;
+  const [hovered, setHovered] = useState(false);
+  const invalidate = useThree((s) => s.invalidate);
+  const lit = clickable && hovered;
+  useEffect(() => {
+    setLamp(model, off);
+    setLit(node, lit);
+    invalidate();
+  }, [model, node, off, lit, invalidate]);
+  // As in RoomObject: no pointerout comes once it stops being clickable.
+  useEffect(() => {
+    if (clickable || !hovered) return;
+    interactiveHovered = false;
+    document.body.style.cursor = "";
+  }, [clickable, hovered]);
+  const [wasClickable, setWasClickable] = useState(clickable);
+  if (clickable !== wasClickable) {
+    setWasClickable(clickable);
+    if (clickable) setHovered(false);
+  }
+  const handlers = clickable
+    ? {
+        onClick: (e: ThreeEvent<MouseEvent>) => {
+          e.stopPropagation();
+          onToggle();
+        },
+        onPointerOver: (e: ThreeEvent<PointerEvent>) => {
+          e.stopPropagation();
+          interactiveHovered = true;
+          document.body.style.cursor = "pointer";
+          setHovered(true);
+        },
+        onPointerOut: (e: ThreeEvent<PointerEvent>) => {
+          e.stopPropagation();
+          interactiveHovered = false;
+          setHovered(false);
+          releaseCursor();
+        },
+      }
+    : {};
+  return (
+    <group {...handlers}>
+      <primitive object={node} />
+      {lit && (
+        <Html position={labelAt} center pointerEvents="none" zIndexRange={[5, 0]}>
+          <span className="pointer-events-none whitespace-nowrap rounded-sm border border-line bg-surface/90 px-2 py-1 font-mono text-xs text-text-primary">
+            Lamp
+          </span>
+        </Html>
+      )}
+    </group>
+  );
+}
+
+/** The room baked with the lamp off, loaded the first time it is switched off. Null until then, or if it fails. */
+function useLampOffAtlas(wanted: boolean): Texture | null {
+  const [atlas, setAtlas] = useState<Texture | null>(null);
+  useEffect(() => {
+    if (!wanted || atlas) return;
+    let live = true;
+    new TextureLoader()
+      .loadAsync(ROOM_LAMP_OFF)
+      .then((t) => {
+        // As GLTFLoader sets up the lamp-on atlas.
+        t.flipY = false;
+        t.colorSpace = SRGBColorSpace;
+        if (live) setAtlas(t);
+        else t.dispose();
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [wanted, atlas]);
+  useEffect(() => () => atlas?.dispose(), [atlas]);
+  return atlas;
+}
+
 /** The baked room from room.glb. Suspends while it loads; a load error propagates out of the Canvas to SceneBoundary. */
 function Room({
   active,
@@ -569,8 +668,18 @@ function Room({
   book,
   pc,
   onReady,
-}: Pick<DesktopSceneProps, "active" | "labels" | "focus" | "onSelect" | "onReady"> & { phone: PhoneProps; badges: Omit<BadgesProps, "template">; book: Omit<BookRigProps, "model">; pc: PcRigProps }) {
+  lampOn,
+  onToggleLamp,
+}: Pick<DesktopSceneProps, "active" | "labels" | "focus" | "onSelect" | "onReady" | "lampOn" | "onToggleLamp"> & {
+  phone: PhoneProps;
+  badges: Omit<BadgesProps, "template">;
+  book: Omit<BookRigProps, "model">;
+  pc: Omit<PcRigProps, "lampOn">;
+}) {
   const model = useRoomModel();
+  const offAtlas = useLampOffAtlas(!lampOn);
+  // Stays lit until the dark bake has arrived.
+  const lit = lampOn || !offAtlas;
   const onReadyRef = useRef(onReady);
   useEffect(() => {
     onReadyRef.current = onReady;
@@ -580,6 +689,7 @@ function Room({
   return (
     <>
       <primitive object={model.decor} />
+      <Lamp model={model} off={lit ? null : offAtlas} clickable={focus === null} onToggle={onToggleLamp} />
       {ROOM_ORDER.map((id) => (
         <RoomObject
           key={id}
@@ -593,7 +703,7 @@ function Room({
           phone={id === "contact" ? phone : undefined}
           badges={id === "experience" ? { ...badges, template: model.badge } : undefined}
           book={id === "about" ? { ...book, model: model.book } : undefined}
-          pc={id === "stack" ? { ...pc, model: model.pc } : undefined}
+          pc={id === "stack" ? { ...pc, lampOn: lit, model: model.pc } : undefined}
         />
       ))}
     </>
@@ -622,6 +732,8 @@ export function DesktopScene({
   paused = false,
   contactOpenedOnce = false,
   onReady,
+  lampOn,
+  onToggleLamp,
 }: DesktopSceneProps) {
   // A lifted object's screen may only turn on once both it and the camera have arrived.
   const cameraAt = useRef<RoomId | null | undefined>(undefined);
@@ -696,6 +808,8 @@ export function DesktopScene({
               book={{ held: focus === "about", reducedMotion, onArrive: onLanded, screen: bookScreen, portal }}
               pc={{ open: focus === "stack", picked: pc.picked, hot: pc.hot, reducedMotion }}
               onReady={onReady}
+              lampOn={lampOn}
+              onToggleLamp={onToggleLamp}
             />
           </Suspense>
 

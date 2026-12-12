@@ -80,7 +80,7 @@ const KEY = 0.062;
 const keyAt = (col: number, row: number, cols = 1, color = "#2b2b31") =>
   fromSketch(1.745 + col * KEY, 0.8 + row * KEY, 1.145, cols * KEY - 0.01, 0.052, 0.018, color, PLASTIC);
 
-/** Non-clickable furniture: room shell, window, lamp, desk, keyboard, mouse, chair, rug, wall shelf, poster, bed, plant. */
+/** Non-clickable furniture: room shell, window, desk, keyboard, mouse, chair, rug, wall shelf, poster, bed, plant. */
 export const DECOR: Box[] = [
   // Room shell
   fromSketch(0, 0, -0.2, 6, 6, 0.19, "#2a1d17"), // subfloor (shows in plank gaps)
@@ -118,11 +118,6 @@ export const DECOR: Box[] = [
   fromSketch(0.8, 0.2, 1.04, 2.8, 1.2, 0.08, "#a9744f", WOOD), // top
   ...legs(0.86, 0.26, 3.49, 1.29, 0.05, 0, 1.04, "#2b2b31", METAL),
   fromSketch(0.86, 0.26, 0.94, 2.68, 0.03, 0.1, "#2b2b31", METAL), // back rail
-
-  // Lamp
-  fromSketch(0.97, 0.47, 1.12, 0.2, 0.2, 0.03, "#2c2540", METAL_CYL), // base
-  fromSketch(1.0575, 0.5575, 1.15, 0.025, 0.025, 0.42, "#2c2540", METAL_CYL), // stem
-  fromSketch(0.93, 0.43, 1.55, 0.28, 0.28, 0.16, "#ffcf7a", { glow: true, shape: "cylinder", part: "shade" }), // shade
 
   // Mug
   fromSketch(1.42, 0.7, 1.12, 0.09, 0.09, 0.11, "#d8c9b8", { mat: "ceramic", shape: "cylinder" }),
@@ -188,6 +183,15 @@ function cameraFor(target: Vec3, offset: Vec3): CameraPose {
 
 export const CAMERA_FOV = 35;
 
+/** The desk lamp: its own node, clicked to switch it. Its light is baked; room-lamp-off.webp is the room baked without it. */
+export const LAMP_SHADE = "#ffcf7a";
+export const LAMP: Box[] = [
+  fromSketch(0.97, 0.47, 1.12, 0.2, 0.2, 0.03, "#2c2540", METAL_CYL), // base
+  fromSketch(1.0575, 0.5575, 1.15, 0.025, 0.025, 0.42, "#2c2540", METAL_CYL), // stem
+  fromSketch(0.93, 0.43, 1.55, 0.28, 0.28, 0.16, LAMP_SHADE, { glow: true, shape: "cylinder", part: "shade" }), // shade
+];
+export const ROOM_LAMP_OFF = "/models/room-lamp-off.webp";
+
 /** The Blender-built room (see blender/build_room.py). Glow materials are named `glow_<hex>`. */
 export const ROOM_GLB = "/models/room.glb";
 export const GLOW_PREFIX = "glow_";
@@ -207,7 +211,7 @@ const inPc = (dx: number, dy: number, dz: number): Vec3 => [
   PC_CENTER[2] - dx * Math.sin(PC_YAW) + dz * Math.cos(PC_YAW),
 ];
 /** The desk around the PC as baked with the PC turned (bake_pc_ground in blender/build_room.py, which repeats these numbers). */
-export const PC_GROUND = { map: "/models/pc-ground.webp", x0: 2.6, z0: 0.22, x1: 3.58, z1: 1.38, y: 1.1205 };
+export const PC_GROUND = { map: "/models/pc-ground.webp", mapOff: "/models/pc-ground-lamp-off.webp", x0: 2.6, z0: 0.22, x1: 3.58, z1: 1.38, y: 1.1205 };
 /** The casing's open side, once it has turned. */
 export const PC_OPENING = { center: inPc(0.19, 0, 0), w: 0.81, h: 0.78 };
 /** The glass swings open on its rear edge; here as the PC stands square. */

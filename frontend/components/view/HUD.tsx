@@ -1,5 +1,6 @@
 "use client";
 
+import { MoonIcon, SunIcon } from "@radix-ui/react-icons";
 import { Button } from "@/components/ui/Button";
 import { useLocalTime } from "@/hooks/useLocalTime";
 import { zoneLabel } from "@/lib/time";
@@ -20,6 +21,8 @@ interface HUDProps {
   hireMeHref?: string;
   resumeHref?: string;
   availability?: Availability;
+  lampOn: boolean;
+  onToggleLamp: () => void;
 }
 
 const LINK_BASE =
@@ -55,6 +58,8 @@ export function HUD({
   hireMeHref,
   resumeHref,
   availability,
+  lampOn,
+  onToggleLamp,
 }: HUDProps) {
   return (
     <div className="pointer-events-none fixed inset-0 z-10">
@@ -95,6 +100,10 @@ export function HUD({
               Hire me
             </a>
           )}
+          <Button variant="ghost" size="sm" aria-pressed={lampOn} onClick={onToggleLamp}>
+            {lampOn ? <SunIcon aria-hidden="true" /> : <MoonIcon aria-hidden="true" />}
+            Lamp
+          </Button>
           <Button variant="outline" size="sm" onClick={onToggleStandard}>
             Simple page
           </Button>

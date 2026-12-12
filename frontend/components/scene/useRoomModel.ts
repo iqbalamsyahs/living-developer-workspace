@@ -2,16 +2,20 @@
 
 import { useEffect, useMemo } from "react";
 import { useGLTF } from "@react-three/drei";
-import { Box3, Color, type Material, type Mesh, MeshBasicMaterial, type MeshStandardMaterial, type Object3D, Vector3 } from "three";
+import { Box3, Color, type Material, type Mesh, MeshBasicMaterial, type MeshStandardMaterial, type Object3D, type Texture, Vector3 } from "three";
 import { PC_SLOTS, type PcPart } from "@/lib/pc";
-import { BADGE_TINT, GLOW_PREFIX, ROOM_GLB, ROOM_ORDER, type RoomId, type Vec3 } from "@/lib/room";
+import { BADGE_TINT, GLOW_PREFIX, LAMP_SHADE, ROOM_GLB, ROOM_ORDER, type RoomId, type Vec3 } from "@/lib/room";
 
 const DRACO = "/draco/";
 export const HOVER = 1.6;
 const HOVER_GLOW = 1.4;
 
 export interface RoomModel {
+  /** Every material of the room (R3F moves the nodes out from under one root). */
+  materials: MeshBasicMaterial[];
   decor: Object3D;
+  /** The desk lamp, and where its hover label sits. */
+  lamp: { node: Object3D; labelAt: Vec3 };
   objects: Record<RoomId, Object3D>;
   /** One ID badge, cloned per job (cloneBadge). */
   badge: Object3D;
@@ -26,6 +30,8 @@ export interface RoomModel {
 interface Swapped {
   glow: boolean;
   base: Color;
+  /** Baked surfaces: their lamp-on atlas. */
+  atlas?: Texture | null;
 }
 
 function isMesh(o: Object3D): o is Mesh {
@@ -38,8 +44,27 @@ function unlit(source: Material): MeshBasicMaterial {
   const glow = source.name.startsWith(GLOW_PREFIX);
   const color = glow ? std.emissive.clone() : new Color(1, 1, 1);
   const m = new MeshBasicMaterial({ name: source.name, color, map: glow ? null : std.map, toneMapped: false });
-  m.userData = { glow, base: color.clone() } satisfies Swapped;
+  m.userData = { glow, base: color.clone(), atlas: m.map } satisfies Swapped;
   return m;
+}
+
+const SHADE_ON = new Color(LAMP_SHADE);
+const SHADE_OFF = new Color("#3d3428");
+
+/** Switches the baked light of the lamp: `off` is the room's atlas baked without it, or null for the lamp on. */
+export function setLamp(model: RoomModel, off: Texture | null) {
+  for (const m of model.materials) {
+    const { atlas } = m.userData as Swapped;
+    if (atlas) m.map = off ?? atlas;
+  }
+  model.lamp.node.traverse((o) => {
+    if (!isMesh(o)) return;
+    const m = o.material as MeshBasicMaterial;
+    const swapped = m.userData as Swapped;
+    if (m.name !== GLOW_PREFIX + LAMP_SHADE.slice(1)) return;
+    swapped.base.copy(off ? SHADE_OFF : SHADE_ON);
+    m.color.copy(swapped.base);
+  });
 }
 
 /** Scales the colour of every material under `node` (unlit materials have no light to react to). */
@@ -121,13 +146,13 @@ export function useRoomModel(): RoomModel {
       return node;
     };
     const objects = Object.fromEntries(ROOM_ORDER.map((id) => [id, find(id)])) as Record<RoomId, Object3D>;
-    const labels = Object.fromEntries(
-      ROOM_ORDER.map((id) => {
-        const box = new Box3().setFromObject(objects[id]);
-        const c = box.getCenter(new Vector3());
-        return [id, [c.x, box.max.y + 0.35, c.z]];
-      }),
-    ) as Record<RoomId, Vec3>;
+    const labelAt = (node: Object3D): Vec3 => {
+      const box = new Box3().setFromObject(node);
+      const c = box.getCenter(new Vector3());
+      return [c.x, box.max.y + 0.35, c.z];
+    };
+    const labels = Object.fromEntries(ROOM_ORDER.map((id) => [id, labelAt(objects[id])])) as Record<RoomId, Vec3>;
+    const lampNode = find("lamp");
     // PhoneRig places the phone; its pivot is already PHONE_BODY.
     objects.contact.position.set(0, 0, 0);
     const badge = find("badge");
@@ -144,11 +169,12 @@ export function useRoomModel(): RoomModel {
       o.raycast = () => {};
     });
     const parts = Object.fromEntries(PC_SLOTS.map(({ part }) => [part, find(`pc_${part}`)])) as Record<PcPart, Object3D>;
-    return { decor: find("decor"), objects, badge, book, pc: { door, parts }, labels, swapped };
+    const lamp = { node: lampNode, labelAt: labelAt(lampNode) };
+    return { materials: swapped, decor: find("decor"), lamp, objects, badge, book, pc: { door, parts }, labels };
   }, [scene]);
 
   // The source materials and the shared atlas stay in useGLTF's cache; only the clones are ours.
-  useEffect(() => () => model.swapped.forEach((m) => m.dispose()), [model]);
+  useEffect(() => () => model.materials.forEach((m) => m.dispose()), [model]);
 
   return model;
 }

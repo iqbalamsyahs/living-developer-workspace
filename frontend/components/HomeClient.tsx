@@ -70,6 +70,7 @@ export function HomeClient({ portfolio }: HomeClientProps) {
 
   const showHUD = isDesktop && !standardOverride && webgl === true;
   const [focus, setFocus] = useState<RoomId | null>(null);
+  const [lampOn, setLampOn] = useState(true);
   // The project open on the monitor. It stays open while the camera leaves, until it has arrived elsewhere.
   const [projectId, setProjectId] = useState<string | null>(null);
   const [screenMounted, setScreenMounted] = useState(false);
@@ -299,6 +300,8 @@ export function HomeClient({ portfolio }: HomeClientProps) {
             paused={phoneOpen || badgeOpen || bookOpen || (monitorReady && reading)}
             contactOpenedOnce={contactOpenedOnce}
             onReady={() => setSceneReady(true)}
+            lampOn={lampOn}
+            onToggleLamp={() => setLampOn((on) => !on)}
           />
           </SceneBoundary>
           <HUD
@@ -311,6 +314,8 @@ export function HomeClient({ portfolio }: HomeClientProps) {
             hireMeHref={hireMeHref(portfolio.profile.contact)}
             resumeHref={resume}
             availability={portfolio.profile.availability}
+            lampOn={lampOn}
+            onToggleLamp={() => setLampOn((on) => !on)}
           />
           {focus == null ? (
             <IntroCard
