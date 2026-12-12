@@ -23,6 +23,16 @@ function DrawOnMount({ invalidate }: { invalidate: (frames?: number) => void }) 
   return null;
 }
 
+/** The nearest box from `el` up to `root` that can still scroll by `dy`. */
+function scrollableFor(el: Element | null, root: Element, dy: number): Element | null {
+  for (; el && root.contains(el); el = el.parentElement) {
+    if (!/auto|scroll/.test(getComputedStyle(el).overflowY)) continue;
+    const room = dy > 0 ? el.scrollHeight - el.clientHeight - el.scrollTop : el.scrollTop;
+    if (room > 0.5) return el;
+  }
+  return null;
+}
+
 /** Live HTML stretched over a screen in the room. */
 export function ScreenHtml({ portal, position, rotation, worldWidth, layoutWidth, isFlat, children }: ScreenHtmlProps) {
   const contentRef = useRef<HTMLDivElement>(null);
@@ -37,6 +47,27 @@ export function ScreenHtml({ portal, position, rotation, worldWidth, layoutWidth
     outer.style.transform = "none";
     inner.style.transform = `translate(${(size.width - content.offsetWidth) / 2}px, ${(size.height - content.offsetHeight) / 2}px)`;
   });
+  const isFlatRef = useRef(isFlat);
+  useEffect(() => {
+    isFlatRef.current = isFlat;
+  });
+  // Chrome does not wheel-scroll a box inside drei's preserve-3d box (dragging the scrollbar still works): scroll it here.
+  // drei mounts the content in a root of its own, after this effect: listen on the portal and look it up per event.
+  useEffect(() => {
+    const host = portal.current;
+    if (!host) return;
+    const onWheel = (e: WheelEvent) => {
+      const content = contentRef.current;
+      if (e.defaultPrevented || e.ctrlKey || !content?.contains(e.target as Node) || isFlatRef.current?.()) return;
+      const dy = e.deltaY * (e.deltaMode === 1 ? 16 : 1);
+      const box = scrollableFor(e.target as Element, content, dy);
+      if (!box) return;
+      e.preventDefault();
+      box.scrollTop += e.deltaMode === 2 ? Math.sign(dy) * box.clientHeight : dy;
+    };
+    host.addEventListener("wheel", onWheel, { passive: false });
+    return () => host.removeEventListener("wheel", onWheel);
+  }, [portal]);
   return (
     <Html
       ref={contentRef}
